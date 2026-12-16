@@ -1622,7 +1622,9 @@
       state.session.shareUrl = saved.shareUrl;
       state.session.qrDataUrl = saved.qrDataUrl;
       $('result-qr-img').src = saved.qrDataUrl;
-      $('result-share-url').textContent = saved.shareUrl;
+      $('result-share-url').textContent = saved.driveNote
+        ? `${saved.shareUrl}  (link lokal — ${saved.driveNote})`
+        : saved.shareUrl;
     } finally {
       btn.disabled = false;
       btn.textContent = 'Simpan & Lihat Hasil Akhir →';
@@ -1891,6 +1893,7 @@
     $('set-drive-enabled').checked = gd.enabled !== false;
     $('set-drive-client-id').value = gd.clientId || '';
     $('set-drive-client-secret').value = gd.clientSecret || '';
+    $('set-drive-retention').value = String(gd.retentionDays ?? 5);
     renderDriveStatus(await window.lumibooth.getDriveStatus());
     try {
       const info = await window.lumibooth.getDanaWebhookInfo();
@@ -1961,6 +1964,7 @@
         enabled: $('set-drive-enabled').checked,
         clientId: $('set-drive-client-id').value.trim(),
         clientSecret: $('set-drive-client-secret').value.trim(),
+        retentionDays: Number($('set-drive-retention').value) || 0,
       },
       paymentGateway: {
         provider: $('set-gw-provider').value,

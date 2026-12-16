@@ -19,6 +19,24 @@ function createDriveService({ getConfig, saveConfig, queueFile, openExternal, on
   let queue = loadQueue();
   let working = false;
   let retryTimer = null;
+  const logFile = path.join(path.dirname(queueFile), 'drive-log.txt');
+
+  function log(msg) {
+    try {
+      const line = `${new Date().toISOString()}  ${msg}\n`;
+      fs.appendFileSync(logFile, line, 'utf-8');
+      const st = fs.statSync(logFile);
+      if (st.size > 512 * 1024) fs.writeFileSync(logFile, fs.readFileSync(logFile, 'utf-8').slice(-256 * 1024));
+    } catch (_) {}
+  }
+
+  function whyNotConnected() {
+    const c = getConfig();
+    if (!c.clientId) return 'Client ID kosong';
+    if (!c.clientSecret) return 'Client Secret kosong';
+    if (!c.refreshToken) return 'Belum login Google (refresh token kosong)';
+    return '';
+  }
 
   function loadQueue() {
     try {
@@ -294,6 +312,7 @@ function createDriveService({ getConfig, saveConfig, queueFile, openExternal, on
         persistQueue();
       }
       saveConfig({ lastError: e.message });
+      log(`QUEUE gagal (${item?.sessionId}): ${e.message}`);
       emit();
       // Coba lagi: 15 detik, naik bertahap sampai maks 5 menit
       const wait = Math.min(300, 15 * Math.max(1, item?.attempts || 1)) * 1000;
@@ -306,27 +325,63 @@ function createDriveService({ getConfig, saveConfig, queueFile, openExternal, on
 
   // Dipanggil saat sesi disimpan. Mengembalikan link Drive bila folder bisa dibuat sekarang.
   async function prepareSession({ sessionId, sessionDir, files }) {
-    if (!isConnected()) return null;
+    if (!isConnected()) {
+      const why = whyNotConnected();
+      log(`SKIP ${sessionId}: ${why}`);
+      return { url: null, reason: why };
+    }
     let folder = null;
+    let reason = '';
     try {
       folder = await Promise.race([
         createSessionFolder(sessionId),
         new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout membuat folder Drive')), 20000)),
       ]);
       updateMeta(sessionDir, { driveFolderId: folder.folderId, driveUrl: folder.url, driveStatus: 'uploading' });
+      log(`OK ${sessionId}: folder ${folder.folderId}`);
     } catch (e) {
+      reason = e.message;
+      log(`FAIL ${sessionId}: ${e.message}`);
       updateMeta(sessionDir, { driveStatus: 'queued' });
       saveConfig({ lastError: e.message });
       emit();
     }
     enqueue({ sessionId, sessionDir, folderId: folder?.folderId || null, url: folder?.url || null, files });
-    return folder ? folder.url : null;
+    return { url: folder ? folder.url : null, reason };
   }
+
+  // Hapus otomatis folder sesi yang lebih tua dari N hari (masuk Sampah Drive, dikosongkan Google setelah 30 hari)
+  async function cleanupOldSessions() {
+    const days = Number(getConfig().retentionDays ?? 5);
+    if (!isConnected() || !(days > 0)) return;
+    try {
+      const root = await ensureRootFolder();
+      const cutoff = new Date(Date.now() - days * 86400000).toISOString();
+      let pageToken = '';
+      let removed = 0;
+      do {
+        const q = encodeURIComponent(
+          `'${root}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and createdTime < '${cutoff}'`
+        );
+        const res = await api('GET', `${API}/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=100${pageToken ? `&pageToken=${pageToken}` : ''}`);
+        for (const f of res.files || []) {
+          await api('PATCH', `${API}/files/${f.id}?fields=id`, { trashed: true });
+          removed += 1;
+        }
+        pageToken = res.nextPageToken || '';
+      } while (pageToken);
+      if (removed) log(`CLEANUP: ${removed} folder sesi > ${days} hari dipindah ke Sampah`);
+    } catch (e) {
+      log(`CLEANUP gagal: ${e.message}`);
+    }
+  }
+  setTimeout(cleanupOldSessions, 30 * 1000);
+  setInterval(cleanupOldSessions, 60 * 60 * 1000);
 
   // Coba lagi berkala (mis. saat internet kembali)
   setInterval(() => kick(), 60 * 1000);
 
-  return { connect, disconnect, getStatus, prepareSession, kick, isConnected };
+  return { connect, disconnect, getStatus, prepareSession, kick, isConnected, whyNotConnected, cleanupOldSessions, log };
 }
 
 module.exports = { createDriveService };

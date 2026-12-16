@@ -182,6 +182,7 @@ function getDefaultSettings() {
       email: '',
       rootFolderId: '',
       lastError: '',
+      retentionDays: 5,
     },
   };
 }
@@ -508,11 +509,12 @@ ipcMain.handle('settings:save', (_event, patch) => {
   const prevHot = `${settings.cameraMode}:${settings.hotFolderPath}`;
   const prevTunnel = `${settings.publicQrEnabled}:${settings.cloudflareToken}:${settings.customPublicBaseUrl}`;
   const prevGw = settings.paymentGateway || {};
+  // Ambil data Google SEBELUM settings ditimpa patch (patch dari form tidak berisi token)
+  const prevDrive = { ...getDefaultSettings().googleDrive, ...(settings.googleDrive || {}) };
   settings = { ...settings, ...patch };
   // Secret webhook tidak pernah ditimpa dari UI
   settings.paymentGateway = { ...prevGw, ...(patch.paymentGateway || {}), danaNotifSecret: prevGw.danaNotifSecret };
   // Token Google hanya diubah lewat drive:connect / drive:disconnect, bukan dari form
-  const prevDrive = settings.googleDrive || getDefaultSettings().googleDrive;
   const pd = patch.googleDrive || {};
   const credsChanged =
     (pd.clientId !== undefined && pd.clientId !== prevDrive.clientId) ||
@@ -520,6 +522,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   settings.googleDrive = {
     ...prevDrive,
     enabled: pd.enabled !== undefined ? Boolean(pd.enabled) : prevDrive.enabled,
+    retentionDays: pd.retentionDays !== undefined ? Math.max(0, Number(pd.retentionDays) || 0) : prevDrive.retentionDays ?? 5,
     clientId: pd.clientId !== undefined ? pd.clientId : prevDrive.clientId,
     clientSecret: pd.clientSecret !== undefined ? pd.clientSecret : prevDrive.clientSecret,
     ...(credsChanged ? { refreshToken: '', email: '', rootFolderId: '' } : {}),
@@ -684,12 +687,17 @@ ipcMain.handle('session:save', async (_event, payload) => {
 
   // Link Google Drive (folder per sesi, "siapa saja yang punya link"); fallback ke link lokal/tunnel
   let driveUrl = null;
-  if (settings.googleDrive?.enabled !== false && driveService.isConnected()) {
+  let driveNote = '';
+  if (settings.googleDrive?.enabled === false) {
+    driveNote = 'Google Drive dimatikan di Pengaturan';
+  } else {
     const files = fs
       .readdirSync(sessionDir)
       .filter((f) => /\.(png|gif|jpe?g|mp4)$/i.test(f))
       .sort((a, b) => (a === 'strip.png' ? -1 : b === 'strip.png' ? 1 : a.localeCompare(b)));
-    driveUrl = await driveService.prepareSession({ sessionId, sessionDir, files });
+    const r = await driveService.prepareSession({ sessionId, sessionDir, files });
+    driveUrl = r.url;
+    driveNote = r.url ? '' : r.reason || 'Gagal membuat folder Drive';
   }
 
   const shareUrl = driveUrl || `${getShareBaseUrl()}/share/${encodeURIComponent(sessionId)}`;
@@ -699,7 +707,7 @@ ipcMain.handle('session:save', async (_event, payload) => {
     color: { dark: '#18181B', light: '#FFFFFF' },
   });
 
-  return { sessionId, sessionDir, shareUrl, qrDataUrl, isDriveLink: Boolean(driveUrl) };
+  return { sessionId, sessionDir, shareUrl, qrDataUrl, isDriveLink: Boolean(driveUrl), driveNote };
 });
 
 ipcMain.handle('session:list', () => {
