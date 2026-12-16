@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const { makeQrisWithAmount, decodeQrisImage } = require('./qris');
 
 const TX_STATES = {
   PENDING_PAYMENT: 'PENDING_PAYMENT',
@@ -10,6 +11,8 @@ const TX_STATES = {
   REJECTED: 'REJECTED',
   EXPIRED: 'EXPIRED',
 };
+
+const WEAK_PINS = new Set(['0000', '1111', '1234', '4321', '123456', '000000', '111111']);
 
 function resolveTemplatePricing(eventObj, templateObj) {
   const pay = eventObj?.payment || {};
@@ -181,6 +184,13 @@ function getEffectiveProviderInfo(settings) {
       modeLabel: 'Xendit Dynamic QRIS',
     };
   }
+  if (provider === 'dana-notif') {
+    return {
+      configured: true,
+      provider: 'dana-notif',
+      modeLabel: 'QRIS Nominal Otomatis + Verifikasi Notifikasi DANA (MacroDroid)',
+    };
+  }
   return {
     configured: false,
     provider: 'manual',
@@ -189,10 +199,143 @@ function getEffectiveProviderInfo(settings) {
 }
 
 function createPaymentService({ getEventDir, loadEvent, getSettings }) {
-  function verifyStaffPin(eventObj, inputPin) {
+  // Lockout sederhana: 5x salah PIN -> dikunci 60 detik per event (anti tebak PIN oleh customer)
+  const pinAttempts = new Map();
+  const MAX_PIN_ATTEMPTS = 5;
+  const PIN_LOCK_MS = 60 * 1000;
+
+  function getExpectedStaffPin(eventObj) {
     const settings = getSettings();
-    const expected = String(eventObj?.payment?.verificationPin || settings?.adminPin || '1234').trim();
-    return String(inputPin || '').trim() === expected;
+    return String(eventObj?.payment?.verificationPin || settings?.adminPin || '').trim();
+  }
+
+  function isWeakPin(pin) {
+    return !pin || pin.length < 4 || WEAK_PINS.has(pin);
+  }
+
+  function verifyStaffPin(eventObj, inputPin) {
+    const key = eventObj?.id || 'global';
+    const rec = pinAttempts.get(key) || { count: 0, lockedUntil: 0 };
+    if (rec.lockedUntil > Date.now()) {
+      const sec = Math.ceil((rec.lockedUntil - Date.now()) / 1000);
+      throw new Error(`Terlalu banyak percobaan PIN. Coba lagi dalam ${sec} detik.`);
+    }
+    const expected = getExpectedStaffPin(eventObj);
+    // PIN kosong / default (mis. 1234) tidak pernah diterima
+    if (isWeakPin(expected)) return false;
+    const ok = String(inputPin || '').trim() === expected;
+    if (ok) {
+      pinAttempts.delete(key);
+    } else {
+      rec.count += 1;
+      if (rec.count >= MAX_PIN_ATTEMPTS) {
+        rec.count = 0;
+        rec.lockedUntil = Date.now() + PIN_LOCK_MS;
+      }
+      pinAttempts.set(key, rec);
+    }
+    return ok;
+  }
+
+  function forEachEventTransactions(fn) {
+    const eventsRoot = path.dirname(getEventDir('dummy'));
+    if (!fs.existsSync(eventsRoot)) return;
+    for (const entry of fs.readdirSync(eventsRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const dir = path.join(eventsRoot, entry.name);
+      if (fn(dir, readTransactions(dir)) === false) return;
+    }
+  }
+
+  function isOpenTx(tx) {
+    return (
+      (tx.status === TX_STATES.PENDING_PAYMENT || tx.status === TX_STATES.PENDING_VERIFICATION) &&
+      (!tx.expiresAt || new Date(tx.expiresAt).getTime() > Date.now())
+    );
+  }
+
+  // Kode unik 1..199 rupiah supaya nominal tiap transaksi yang sedang menunggu tidak kembar
+  function pickUniqueCode(baseAmount) {
+    const used = new Set();
+    forEachEventTransactions((_dir, list) => {
+      list.forEach((t) => {
+        if (t.provider === 'dana-notif' && isOpenTx(t)) used.add(Number(t.amount));
+      });
+    });
+    const candidates = [];
+    for (let c = 1; c <= 199; c++) if (!used.has(baseAmount + c)) candidates.push(c);
+    if (!candidates.length) throw new Error('Terlalu banyak transaksi menunggu. Coba lagi sebentar.');
+    return candidates[crypto.randomInt(candidates.length)];
+  }
+
+  const qrisPayloadCache = new Map();
+  function resolveEventQrisPayload(ev) {
+    if (ev.payment?.qrisPayload) return ev.payment.qrisPayload;
+    const img = ev.payment?.qrisImageDataUrl;
+    if (!img) throw new Error('Gambar QRIS belum di-upload di Pengaturan Event.');
+    const key = crypto.createHash('sha1').update(img).digest('hex');
+    if (!qrisPayloadCache.has(key)) qrisPayloadCache.set(key, decodeQrisImage(img).payload);
+    return qrisPayloadCache.get(key);
+  }
+
+  // "Rp20.037 diterima di ..." -> 20037
+  function parseDanaAmount(text) {
+    const m = String(text || '').match(/Rp\s?([\d.]+)(?:,(\d{1,2}))?/i);
+    if (!m) return null;
+    const n = Number(m[1].replace(/\./g, ''));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  function safeEqual(a, b) {
+    const ba = Buffer.from(String(a || ''));
+    const bb = Buffer.from(String(b || ''));
+    return ba.length === bb.length && ba.length > 0 && crypto.timingSafeEqual(ba, bb);
+  }
+
+  function handleDanaNotification({ headers, body }) {
+    const settings = getSettings();
+    const secret = settings?.paymentGateway?.danaNotifSecret;
+    const given = headers['x-booth-secret'] || body?.secret;
+    if (!secret || !safeEqual(given, secret)) {
+      return { ok: false, status: 403, error: 'Secret tidak valid' };
+    }
+    const title = String(body?.title || '');
+    const text = String(body?.text || '');
+    const combined = `${title} ${text}`;
+    if (!/pembayaran masuk|diterima/i.test(combined)) {
+      return { ok: true, matched: false, reason: 'Bukan notifikasi pembayaran masuk' };
+    }
+    const amount = parseDanaAmount(text) ?? parseDanaAmount(title);
+    if (!amount) return { ok: true, matched: false, reason: 'Nominal tidak ditemukan' };
+
+    let matched = null;
+    forEachEventTransactions((dir, list) => {
+      const tx = list.find((t) => t.provider === 'dana-notif' && Number(t.amount) === amount && isOpenTx(t));
+      if (!tx) return true;
+      tx.status = TX_STATES.PAID;
+      tx.verifiedBy = 'Notifikasi DANA (otomatis)';
+      tx.verifiedAt = new Date().toISOString();
+      tx.providerNotification = text.slice(0, 200);
+      writeTransactions(dir, list);
+      matched = { txId: tx.id, eventId: tx.eventId };
+      return false;
+    });
+
+    if (!matched) {
+      logUnmatchedPayment({ amount, title, text });
+      return { ok: true, matched: false, amount, reason: 'Tidak ada transaksi menunggu dengan nominal ini' };
+    }
+    return { ok: true, matched: true, amount, ...matched };
+  }
+
+  function logUnmatchedPayment(entry) {
+    try {
+      const root = path.dirname(path.dirname(getEventDir('dummy')));
+      const file = path.join(root, 'unmatched-payments.json');
+      const list = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : [];
+      list.unshift({ ...entry, receivedAt: new Date().toISOString() });
+      fs.writeFileSync(file, JSON.stringify(list.slice(0, 500), null, 2), 'utf-8');
+    } catch (_) {}
   }
 
   async function createTransaction({ eventId, templateId, type = 'session', quantity = 1, sessionRef = null }) {
@@ -200,6 +343,12 @@ function createPaymentService({ getEventDir, loadEvent, getSettings }) {
     if (!ev) throw new Error('Event tidak ditemukan');
     const tpl = (ev.templates || []).find((t) => t.id === templateId);
     if (!tpl) throw new Error('Template tidak ditemukan pada event ini');
+
+    if (isWeakPin(getExpectedStaffPin(ev))) {
+      throw new Error(
+        'PIN petugas event ini belum diganti (masih kosong/default seperti 1234). Admin harus mengatur PIN petugas minimal 4 digit di Pengaturan Event sebelum event dipakai.'
+      );
+    }
 
     const pricing = resolveTemplatePricing(ev, tpl);
     const useQris = ev.payment?.useQris !== false;
@@ -279,6 +428,22 @@ function createPaymentService({ getEventDir, loadEvent, getSettings }) {
           tx.qrString = dyn.qrString;
           tx.qrDataUrl = dyn.qrDataUrl;
           if (dyn.expiresAt) tx.expiresAt = dyn.expiresAt;
+        } catch (err) {
+          tx.providerError = err.message;
+        }
+      }
+
+      if (gw.provider === 'dana-notif') {
+        try {
+          const payload = resolveEventQrisPayload(ev);
+          const uniqueCode = pickUniqueCode(amount);
+          const finalAmount = amount + uniqueCode;
+          tx.qrString = makeQrisWithAmount(payload, finalAmount);
+          tx.qrDataUrl = await QRCode.toDataURL(tx.qrString, { width: 640, margin: 2, errorCorrectionLevel: 'M' });
+          tx.baseAmount = amount;
+          tx.uniqueCode = uniqueCode;
+          tx.amount = finalAmount;
+          tx.isDynamicQris = true;
         } catch (err) {
           tx.providerError = err.message;
         }
@@ -486,6 +651,7 @@ function createPaymentService({ getEventDir, loadEvent, getSettings }) {
   }
 
   function handleProviderWebhook({ provider, headers, body }) {
+    if (provider === 'dana-notif') return handleDanaNotification({ headers, body });
     const settings = getSettings();
     const gw = settings?.paymentGateway || {};
     if (provider === 'midtrans' && gw.midtransServerKey) {

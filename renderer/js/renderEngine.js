@@ -1,6 +1,23 @@
 window.BoothRenderer = (() => {
   const imageCache = new Map();
 
+  // Setiap kotak (placeholder) punya photoNo = "diisi foto ke-berapa" (1-based).
+  // Beberapa kotak boleh memakai foto yang sama. Jumlah jepretan = jumlah photoNo unik.
+  // Template lama tanpa photoNo: photoNo = urutan kotak (perilaku lama).
+  function getPhotoNo(ph, idx) {
+    const n = Math.round(Number(ph?.photoNo));
+    return Number.isFinite(n) && n >= 1 ? n : idx + 1;
+  }
+
+  function getShotLayout(template) {
+    const phs = Array.isArray(template?.placeholders) ? template.placeholders : [];
+    const nos = phs.map((ph, i) => getPhotoNo(ph, i));
+    const distinct = [...new Set(nos)].sort((a, b) => a - b);
+    const phShot = nos.map((n) => distinct.indexOf(n));
+    const shotPrimaryPh = distinct.map((n) => nos.indexOf(n));
+    return { shotCount: distinct.length, phShot, shotPrimaryPh, photoNos: nos };
+  }
+
   function loadImage(src) {
     if (!src) return Promise.resolve(null);
     if (imageCache.has(src)) return Promise.resolve(imageCache.get(src));
@@ -99,6 +116,7 @@ window.BoothRenderer = (() => {
       .sort((a, b) => (a.ph.zIndex ?? a.originalIdx) - (b.ph.zIndex ?? b.originalIdx));
 
     const loadedPhotos = await Promise.all(slotDataUrls.map((url) => loadImage(url)));
+    const { phShot } = getShotLayout(template);
     const filterStr = buildFilterString(filter, brightness, contrast);
 
     for (const { ph, originalIdx } of ordered) {
@@ -117,10 +135,11 @@ window.BoothRenderer = (() => {
       ctx.rect(-w / 2, -h / 2, w, h);
       ctx.clip();
 
-      const img = loadedPhotos[originalIdx];
+      const shotIdx = phShot[originalIdx];
+      const img = loadedPhotos[shotIdx];
       if (img) {
         ctx.filter = filterStr;
-        drawFittedImage(ctx, img, -w / 2, -h / 2, w, h, ph.fitMode || 'cover', slotOffsets[originalIdx]);
+        drawFittedImage(ctx, img, -w / 2, -h / 2, w, h, ph.fitMode || 'cover', slotOffsets[shotIdx]);
       } else {
         ctx.fillStyle = 'rgba(28, 25, 23, 0.12)';
         ctx.fillRect(-w / 2, -h / 2, w, h);
@@ -178,7 +197,7 @@ window.BoothRenderer = (() => {
         );
       }
     } else {
-      const count = template.placeholders.length;
+      const count = slotDataUrls.length;
       for (let step = 1; step <= count; step++) {
         frameSets.push(slotDataUrls.map((url, idx) => (idx < step ? url : null)));
       }
@@ -269,6 +288,8 @@ window.BoothRenderer = (() => {
   }
 
   return {
+    getShotLayout,
+    getPhotoNo,
     loadImage,
     renderTemplateComposition,
     generateLivePhotoGifDataUrl,

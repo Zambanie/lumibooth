@@ -482,7 +482,7 @@
     $('cfg-included-prints').value = String(pay.includedPrints ?? 1);
     $('cfg-default-print-size').value = pay.defaultPrintSize || ss.paperSize || '4R';
     $('cfg-extra-price').value = String(pay.extraPrintPrice ?? 15000);
-    $('cfg-pay-pin').value = pay.verificationPin || '1234';
+    $('cfg-pay-pin').value = pay.verificationPin && pay.verificationPin !== '1234' ? pay.verificationPin : '';
     $('cfg-pay-instructions').value = pay.instructions || '';
 
     const hasQris = Boolean(pay.qrisImageDataUrl);
@@ -531,7 +531,7 @@
       includedPrints: Math.max(0, Number($('cfg-included-prints').value) || 0),
       defaultPrintSize: $('cfg-default-print-size').value || '4R',
       extraPrintPrice: Math.max(0, Number($('cfg-extra-price').value) || 0),
-      verificationPin: $('cfg-pay-pin').value.trim() || '1234',
+      verificationPin: $('cfg-pay-pin').value.trim(),
       instructions: $('cfg-pay-instructions').value.trim(),
     };
 
@@ -599,7 +599,7 @@
           if (askPinOnAction) {
             promptStaffPin(eventId, 'Konfirmasi Persetujuan Pembayaran', run);
           } else {
-            run($('cfg-pay-pin').value.trim() || '1234');
+            run($('cfg-pay-pin').value.trim());
           }
         });
       }
@@ -616,7 +616,7 @@
           if (askPinOnAction) {
             promptStaffPin(eventId, 'Konfirmasi Penolakan Pembayaran', run);
           } else {
-            run($('cfg-pay-pin').value.trim() || '1234');
+            run($('cfg-pay-pin').value.trim());
           }
         });
       }
@@ -672,7 +672,7 @@
       meta.className = 'tpl-admin-meta';
       meta.innerHTML = `
         <strong>${escapeHtml(tpl.name)}</strong>
-        <span>${tpl.canvasWidth}×${tpl.canvasHeight}px · ${(tpl.placeholders || []).length} Foto · ${escapeHtml(pricing.printSize)}</span>
+        <span>${tpl.canvasWidth}×${tpl.canvasHeight}px · ${window.BoothRenderer.getShotLayout(tpl).shotCount} Foto · ${escapeHtml(pricing.printSize)}</span>
         <span>Sesi ${formatRupiah(pricing.sessionPrice)} (${pricing.includedPrints}x cetak) · Extra ${formatRupiah(pricing.extraPrintPrice)} [${pricing.mode === 'custom' ? 'Custom' : 'Default'}]</span>
       `;
       card.appendChild(meta);
@@ -715,7 +715,7 @@
   }
 
   async function previewTemplateModal(tpl) {
-    const samples = (tpl.placeholders || []).map((_, i) => createSamplePortraitDataUrl(i));
+    const samples = Array.from({ length: window.BoothRenderer.getShotLayout(tpl).shotCount }, (_, i) => createSamplePortraitDataUrl(i));
     await window.BoothRenderer.renderTemplateComposition($('tpl-preview-canvas'), {
       template: tpl,
       slotDataUrls: samples,
@@ -839,7 +839,7 @@
       const title = document.createElement('strong');
       title.textContent = tpl.name;
       const sub = document.createElement('span');
-      sub.textContent = `${(tpl.placeholders || []).length} Foto · ${pricing.printSize} · ${formatRupiah(pricing.sessionPrice)}`;
+      sub.textContent = `${window.BoothRenderer.getShotLayout(tpl).shotCount} Foto · ${pricing.printSize} · ${formatRupiah(pricing.sessionPrice)}`;
       const extraNote = document.createElement('span');
       extraNote.textContent = `Include ${pricing.includedPrints}x · Extra ${formatRupiah(pricing.extraPrintPrice)}/lbr`;
 
@@ -899,7 +899,7 @@
     const tpl = state.session.template;
 
     $('pay-event-name').textContent = ev.name;
-    $('pay-template-name').textContent = `Template: ${tpl.name} (${(tpl.placeholders || []).length} Foto)`;
+    $('pay-template-name').textContent = `Template: ${tpl.name} (${window.BoothRenderer.getShotLayout(tpl).shotCount} Foto)`;
     $('pay-tx-ref').textContent = tx.id;
     $('pay-total-amount').textContent = formatRupiah(tx.amount);
     $('pay-included-note').textContent = `Ukuran ${tx.printSize} · Termasuk ${tx.includedPrintsSnapshot}x cetak foto`;
@@ -917,9 +917,15 @@
     if (isQris) {
       $('pay-screen-title').textContent = 'Pembayaran QRIS';
       $('pay-instructions').textContent = ev.payment?.instructions || 'Scan kode QRIS lalu selesaikan pembayaran.';
-      $('pay-qris-mode-badge').textContent = tx.isDynamicQris
-        ? `DYNAMIC QRIS (${tx.provider.toUpperCase()})`
-        : 'VERIFIKASI MANUAL (BELUM ADA GATEWAY DYNAMIC QRIS)';
+      $('pay-qris-mode-badge').textContent =
+        tx.provider === 'dana-notif' && tx.isDynamicQris
+          ? 'NOMINAL OTOMATIS · TERVERIFIKASI OTOMATIS'
+          : tx.isDynamicQris
+            ? `DYNAMIC QRIS (${tx.provider.toUpperCase()})`
+            : 'VERIFIKASI MANUAL (BELUM ADA GATEWAY DYNAMIC QRIS)';
+      if (tx.uniqueCode) {
+        $('pay-included-note').textContent += ` · Termasuk kode unik ${formatRupiah(tx.uniqueCode)}, bayar tepat sesuai nominal`;
+      }
 
       const hasQr = Boolean(tx.qrDataUrl);
       $('pay-qris-img').classList.toggle('hidden', !hasQr);
@@ -941,6 +947,8 @@
 
       const isTerminal = tx.status === 'EXPIRED' || tx.status === 'REJECTED';
       $('btn-customer-confirm-qris').classList.toggle('hidden', tx.status !== 'PENDING_PAYMENT');
+      // Verifikasi petugas hanya tampil setelah customer menekan "Saya Sudah Bayar"
+      $('btn-staff-verify-qris').classList.toggle('hidden', tx.status !== 'PENDING_VERIFICATION');
       $('btn-retry-expired-qris').classList.toggle('hidden', !isTerminal);
     } else {
       $('pay-screen-title').textContent = 'Pembayaran di Kasir';
@@ -1052,7 +1060,7 @@
     }
 
     const tpl = state.session.template;
-    const count = tpl.placeholders.length;
+    const count = window.BoothRenderer.getShotLayout(tpl).shotCount;
     const maxR = Number(getEventSessionCfg().maxRetake);
 
     if (resetPhotos || state.session.slotPhotos.length !== count) {
@@ -1070,6 +1078,7 @@
     $('mode-retake').classList.add('hidden');
     $('mode-shutter').classList.remove('hidden');
     $('hud-template-label').textContent = tpl.name;
+    buildCaptureFilterBar();
 
     showScreen('capture');
   }
@@ -1141,31 +1150,43 @@
     $('pose-hint').textContent = prompt.hint;
   }
 
+  // Viewport kamera disesuaikan dengan rasio kotak foto yang aktif.
+  // Video memakai object-fit: cover dengan titik tengah, sama seperti renderEngine
+  // menaruh foto ke slot, jadi yang terlihat di kamera = yang masuk ke template.
   function updateCropGuide() {
     const tpl = state.session.template;
     if (!tpl || !tpl.placeholders.length) return;
-    const ph = tpl.placeholders[state.activeSlotIdx] || tpl.placeholders[0];
+    const { shotPrimaryPh } = window.BoothRenderer.getShotLayout(tpl);
+    const ph = tpl.placeholders[shotPrimaryPh[state.activeSlotIdx] ?? 0] || tpl.placeholders[0];
     const slotRatio = (ph.width || 4) / (ph.height || 3);
     const guide = $('crop-guide');
-    const stage = $('camera-video').parentElement.getBoundingClientRect();
-    if (!stage.width || !stage.height) return;
+    if (guide) guide.style.display = 'none';
 
-    const maxW = stage.width * 0.72;
-    const maxH = stage.height * 0.78;
-    let w = maxW;
+    const inner = $('camera-video').parentElement;
+    // Reset dulu supaya bisa mengukur ruang yang tersedia
+    inner.style.flex = '';
+    inner.style.width = '';
+    inner.style.height = '';
+    inner.style.alignSelf = '';
+    const avail = inner.getBoundingClientRect();
+    if (!avail.width || !avail.height) return;
+
+    let w = avail.width;
     let h = w / slotRatio;
-    if (h > maxH) {
-      h = maxH;
+    if (h > avail.height) {
+      h = avail.height;
       w = h * slotRatio;
     }
-    guide.style.width = `${Math.round(w)}px`;
-    guide.style.height = `${Math.round(h)}px`;
+    inner.style.flex = '0 0 auto';
+    inner.style.width = `${Math.floor(w)}px`;
+    inner.style.height = `${Math.floor(h)}px`;
+    inner.style.alignSelf = 'center';
   }
 
   function renderMiniSlotsRail() {
     const tpl = state.session.template;
     if (!tpl) return;
-    const count = tpl.placeholders.length;
+    const count = window.BoothRenderer.getShotLayout(tpl).shotCount;
     const rail = $('captured-slots');
     rail.innerHTML = '';
 
@@ -1334,7 +1355,7 @@
 
   function handleAcceptCurrentShot() {
     if (!state.pendingPhoto) return;
-    const count = state.session.template.placeholders.length;
+    const count = window.BoothRenderer.getShotLayout(state.session.template).shotCount;
     state.session.slotPhotos[state.activeSlotIdx] = state.pendingPhoto;
     state.session.slotBursts[state.activeSlotIdx] = state.pendingBursts;
     if (!state.session.slotOffsets[state.activeSlotIdx]) {
@@ -1388,6 +1409,36 @@
     return FILTERS.find((f) => f.id === state.session.filterId) || FILTERS[0];
   }
 
+  // Filter dipilih langsung di layar kamera: preview video ikut berubah secara live.
+  function applyLiveFilterPreview() {
+    const css = getActiveFilter().css || 'none';
+    ['camera-video', 'hotfolder-preview', 'review-still-img'].forEach((id) => {
+      const el = $(id);
+      if (el) el.style.filter = css === 'none' ? '' : css;
+    });
+    $('capture-filter-bar')
+      .querySelectorAll('.tone-btn')
+      .forEach((b) => b.classList.toggle('selected', b.dataset.filterId === state.session.filterId));
+  }
+
+  function buildCaptureFilterBar() {
+    const bar = $('capture-filter-bar');
+    bar.innerHTML = '';
+    FILTERS.forEach((f) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tone-btn';
+      btn.dataset.filterId = f.id;
+      btn.innerHTML = `<span class="tone-swatch" style="background:${f.swatch};"></span><span>${f.name}</span>`;
+      btn.addEventListener('click', () => {
+        state.session.filterId = f.id;
+        applyLiveFilterPreview();
+      });
+      bar.appendChild(btn);
+    });
+    applyLiveFilterPreview();
+  }
+
   async function renderEditStage() {
     const tpl = state.session.template;
     if (!tpl) return;
@@ -1417,7 +1468,9 @@
     const tpl = state.session.template;
     if (!tpl) return;
 
-    tpl.placeholders.forEach((ph, idx) => {
+    const { phShot, shotCount } = window.BoothRenderer.getShotLayout(tpl);
+    tpl.placeholders.forEach((ph, phIdx) => {
+      const idx = phShot[phIdx];
       const box = document.createElement('div');
       box.className = 'slot-drop-target';
       box.dataset.slotIdx = String(idx);
@@ -1459,7 +1512,7 @@
           window.removeEventListener('pointerup', onUp);
           layer.querySelectorAll('.slot-drop-target').forEach((el) => el.classList.remove('drag-over'));
 
-          if (hoveredIdx !== idx && hoveredIdx >= 0 && hoveredIdx < tpl.placeholders.length) {
+          if (hoveredIdx !== idx && hoveredIdx >= 0 && hoveredIdx < shotCount) {
             [state.session.slotPhotos[idx], state.session.slotPhotos[hoveredIdx]] = [
               state.session.slotPhotos[hoveredIdx],
               state.session.slotPhotos[idx],
@@ -1834,6 +1887,11 @@
     $('set-gw-midtrans-key').value = gw.midtransServerKey || '';
     $('set-gw-xendit-key').value = gw.xenditSecretKey || '';
     $('set-gw-xendit-token').value = gw.xenditWebhookToken || '';
+    try {
+      const info = await window.lumibooth.getDanaWebhookInfo();
+      $('set-dana-webhook-url').value = info.url;
+      $('set-dana-webhook-secret').value = info.secret;
+    } catch (_) {}
     syncGatewayFieldVisibility();
 
     $('modal-settings').classList.remove('hidden');
@@ -1843,6 +1901,7 @@
     const pv = $('set-gw-provider').value;
     $('gw-midtrans-fields').classList.toggle('hidden', pv !== 'midtrans');
     $('gw-xendit-fields').classList.toggle('hidden', pv !== 'xendit');
+    $('gw-dana-fields').classList.toggle('hidden', pv !== 'dana-notif');
   }
 
   async function saveHardwareSettings() {
@@ -1978,6 +2037,13 @@
     $('btn-cfg-upload-qris').addEventListener('click', async () => {
       const picked = await window.lumibooth.chooseImageFile('Pilih Gambar QRIS Pembayaran');
       if (!picked || !state.editingEvent) return;
+      const decoded = await window.lumibooth.decodeQris(picked.dataUrl);
+      if (!decoded.ok) {
+        alert(`QRIS tidak bisa dibaca: ${decoded.error}`);
+        return;
+      }
+      state.editingEvent.payment.qrisPayload = decoded.payload;
+      alert(`QRIS terbaca: ${decoded.merchantName} (${decoded.merchantCity}). Nominal akan terisi otomatis saat transaksi.`);
       state.editingEvent.payment.qrisImageDataUrl = picked.dataUrl;
       $('cfg-qris-preview-img').src = picked.dataUrl;
       $('cfg-qris-preview-img').classList.remove('hidden');
@@ -1987,6 +2053,7 @@
     $('btn-cfg-clear-qris').addEventListener('click', () => {
       if (!state.editingEvent) return;
       state.editingEvent.payment.qrisImageDataUrl = '';
+      state.editingEvent.payment.qrisPayload = '';
       $('cfg-qris-preview-img').classList.add('hidden');
       $('cfg-qris-empty').classList.remove('hidden');
       $('btn-cfg-clear-qris').classList.add('hidden');
@@ -2209,9 +2276,12 @@
       const entered = $('input-pin-verify').value;
 
       if (check.type === 'staff') {
-        const ok = await window.lumibooth.verifyStaffPin({ eventId: check.eventId, pin: entered });
-        if (!ok) {
-          $('pin-error-msg').classList.remove('hidden');
+        const res = await window.lumibooth.verifyStaffPin({ eventId: check.eventId, pin: entered });
+        if (!res || !res.ok) {
+          const msgEl = $('pin-error-msg');
+          if (!msgEl.dataset.defaultText) msgEl.dataset.defaultText = msgEl.textContent;
+          msgEl.textContent = res?.error || msgEl.dataset.defaultText;
+          msgEl.classList.remove('hidden');
           return;
         }
         state.pendingPinCheck = null;
@@ -2234,6 +2304,16 @@
     $('btn-save-settings').addEventListener('click', saveHardwareSettings);
     $('btn-refresh-cameras').addEventListener('click', openHardwareSettingsModal);
     $('set-gw-provider').addEventListener('change', syncGatewayFieldVisibility);
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const val = $(btn.dataset.copyTarget).value;
+        try {
+          await navigator.clipboard.writeText(val);
+          btn.textContent = 'Tersalin';
+          setTimeout(() => (btn.textContent = 'Salin'), 1500);
+        } catch (_) {}
+      });
+    });
     $('btn-pick-hotfolder').addEventListener('click', async () => {
       const dir = await window.lumibooth.chooseFolder('Pilih Hot Folder DSLR');
       if (dir) $('set-hotfolder').value = dir;

@@ -17,8 +17,16 @@ window.TemplateDesigner = (() => {
   let onCancelCallback = null;
   let initialized = false;
 
-  function cloneTpl(tpl) {
-    return JSON.parse(JSON.stringify(tpl));
+  // Deep clone tanpa JSON.stringify: string (mis. backgroundDataUrl base64 berukuran MB)
+  // dibagi per referensi, jadi snapshot undo/redo tidak menggandakan gambar ke memori.
+  function cloneTpl(value) {
+    if (Array.isArray(value)) return value.map(cloneTpl);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value)) out[key] = cloneTpl(value[key]);
+      return out;
+    }
+    return value;
   }
 
   function roundVal(n) {
@@ -34,12 +42,28 @@ window.TemplateDesigner = (() => {
     updateUndoRedoButtons();
   }
 
+  let historyTimer = null;
+  function pushHistoryDebounced(delay = 300) {
+    clearTimeout(historyTimer);
+    historyTimer = setTimeout(() => {
+      historyTimer = null;
+      pushHistory();
+    }, delay);
+  }
+  function flushPendingHistory() {
+    if (!historyTimer) return;
+    clearTimeout(historyTimer);
+    historyTimer = null;
+    pushHistory();
+  }
+
   function updateUndoRedoButtons() {
     $('btn-des-undo').disabled = historyIdx <= 0;
     $('btn-des-redo').disabled = historyIdx >= history.length - 1;
   }
 
   function undo() {
+    flushPendingHistory();
     if (historyIdx <= 0) return;
     historyIdx -= 1;
     workingTemplate = cloneTpl(history[historyIdx]);
@@ -51,6 +75,7 @@ window.TemplateDesigner = (() => {
   }
 
   function redo() {
+    flushPendingHistory();
     if (historyIdx >= history.length - 1) return;
     historyIdx += 1;
     workingTemplate = cloneTpl(history[historyIdx]);
@@ -107,6 +132,8 @@ window.TemplateDesigner = (() => {
 
     workingTemplate = base;
     selectedPhId = workingTemplate.placeholders[0]?.id || null;
+    clearTimeout(historyTimer);
+    historyTimer = null;
     history = [];
     historyIdx = -1;
     pushHistory();
@@ -167,7 +194,9 @@ window.TemplateDesigner = (() => {
     });
   }
 
+  let bgRenderToken = 0;
   async function renderBackgroundCanvas() {
+    const token = ++bgRenderToken;
     const canvas = $('des-bg-canvas');
     canvas.width = workingTemplate.canvasWidth;
     canvas.height = workingTemplate.canvasHeight;
@@ -178,6 +207,7 @@ window.TemplateDesigner = (() => {
 
     if (workingTemplate.backgroundDataUrl) {
       const img = await window.BoothRenderer.loadImage(workingTemplate.backgroundDataUrl);
+      if (token !== bgRenderToken) return; // sudah ada render yang lebih baru
       if (img) {
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       }
@@ -224,7 +254,7 @@ window.TemplateDesigner = (() => {
       applyBoxElementGeometry(box, ph);
 
       box.innerHTML = `
-        <span class="des-ph-label">Photo ${idx + 1}</span>
+        <span class="des-ph-label">Foto ${photoNoOf(ph, idx)}</span>
         <div class="des-handle nw" data-dir="nw"></div>
         <div class="des-handle n" data-dir="n"></div>
         <div class="des-handle ne" data-dir="ne"></div>
@@ -250,6 +280,7 @@ window.TemplateDesigner = (() => {
         const orig = { x: ph.x, y: ph.y, width: ph.width, height: ph.height, rotation: ph.rotation || 0 };
         let changed = false;
         let rafPending = false;
+        let lastPos = null;
 
         if (typeof box.setPointerCapture === 'function') {
           try {
@@ -316,22 +347,21 @@ window.TemplateDesigner = (() => {
         };
 
         const onMove = (ev) => {
-          const cx = ev.clientX;
-          const cy = ev.clientY;
-          if (rafPending) {
-            applyPointerMove(cx, cy);
-            return;
-          }
+          lastPos = { x: ev.clientX, y: ev.clientY };
+          if (rafPending) return;
           rafPending = true;
           requestAnimationFrame(() => {
             rafPending = false;
-            applyPointerMove(cx, cy);
+            if (lastPos) applyPointerMove(lastPos.x, lastPos.y);
           });
         };
 
         const onUp = (ev) => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (lastPos) applyPointerMove(lastPos.x, lastPos.y);
+          lastPos = null;
           if (typeof box.releasePointerCapture === 'function') {
             try {
               box.releasePointerCapture(ev.pointerId);
@@ -345,6 +375,7 @@ window.TemplateDesigner = (() => {
 
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
       });
 
       layer.appendChild(box);
@@ -373,6 +404,42 @@ window.TemplateDesigner = (() => {
     if (active !== $('prop-rot-num')) $('prop-rot-num').value = String(roundVal(ph.rotation || 0));
     if (active !== $('prop-rot')) $('prop-rot').value = String(roundVal(ph.rotation || 0));
     $('prop-fit').value = ph.fitMode || 'cover';
+
+    const orderSel = $('prop-order');
+    const max = Math.max(workingTemplate.placeholders.length, ...workingTemplate.placeholders.map((p, i) => photoNoOf(p, i)));
+    if (orderSel.options.length !== max) {
+      orderSel.innerHTML = '';
+      for (let n = 1; n <= max; n++) {
+        const opt = document.createElement('option');
+        opt.value = String(n);
+        opt.textContent = `Foto ke-${n}`;
+        orderSel.appendChild(opt);
+      }
+    }
+    const idx = workingTemplate.placeholders.findIndex((p) => p.id === ph.id);
+    orderSel.value = String(photoNoOf(ph, idx));
+    const { shotCount } = window.BoothRenderer.getShotLayout(workingTemplate);
+    $('prop-order-hint').textContent = `Customer akan jepret ${shotCount}x untuk template ini.`;
+  }
+
+  function photoNoOf(ph, idx) {
+    return window.BoothRenderer.getPhotoNo(ph, idx);
+  }
+
+  // Simpan photoNo eksplisit di semua kotak supaya template lama tidak berubah urutannya
+  function materializePhotoNos() {
+    workingTemplate.placeholders.forEach((p, i) => {
+      p.photoNo = photoNoOf(p, i);
+    });
+  }
+
+  function setSelectedPhotoNo(n) {
+    const ph = getSelectedPh();
+    if (!ph || !Number.isFinite(n) || n < 1) return;
+    materializePhotoNos();
+    ph.photoNo = n;
+    pushHistory();
+    syncAllUI();
   }
 
   function renderLayersList() {
@@ -388,7 +455,7 @@ window.TemplateDesigner = (() => {
       row.className = `layer-item ${ph.id === selectedPhId ? 'selected' : ''}`;
       row.dataset.phId = ph.id;
       row.innerHTML = `
-        <span>Photo ${idx + 1} (${Math.round(ph.width)}×${Math.round(ph.height)})</span>
+        <span>Kotak ${idx + 1} · Foto ${photoNoOf(ph, idx)} (${Math.round(ph.width)}×${Math.round(ph.height)})</span>
         <button type="button" class="link-btn btn-vis">${ph.visible === false ? 'Tampil' : 'Sembunyi'}</button>
       `;
       row.addEventListener('click', (e) => {
@@ -434,6 +501,8 @@ window.TemplateDesigner = (() => {
 
   function addPlaceholder() {
     const count = workingTemplate.placeholders.length;
+    materializePhotoNos();
+    const nextNo = Math.max(0, ...workingTemplate.placeholders.map((p) => p.photoNo)) + 1;
     const w = Math.round(workingTemplate.canvasWidth * 0.42);
     const h = Math.round(workingTemplate.canvasHeight * 0.34);
     const offset = (count % 5) * 36;
@@ -447,6 +516,7 @@ window.TemplateDesigner = (() => {
       fitMode: 'cover',
       zIndex: count,
       visible: true,
+      photoNo: nextNo,
     };
     workingTemplate.placeholders.push(newPh);
     selectedPhId = newPh.id;
@@ -457,8 +527,10 @@ window.TemplateDesigner = (() => {
   function duplicateSelectedPlaceholder() {
     const ph = getSelectedPh();
     if (!ph) return;
+    materializePhotoNos();
     const copy = {
       ...cloneTpl(ph),
+      photoNo: Math.max(0, ...workingTemplate.placeholders.map((p) => p.photoNo)) + 1,
       id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       x: roundVal(ph.x + 30),
       y: roundVal(ph.y + 30),
@@ -480,7 +552,10 @@ window.TemplateDesigner = (() => {
   }
 
   async function openPreviewModal() {
-    const samples = workingTemplate.placeholders.map((_, i) => createSamplePortraitDataUrl(i));
+    const samples = Array.from(
+      { length: window.BoothRenderer.getShotLayout(workingTemplate).shotCount },
+      (_, i) => createSamplePortraitDataUrl(i)
+    );
     const canvas = $('tpl-preview-canvas');
     await window.BoothRenderer.renderTemplateComposition(canvas, {
       template: workingTemplate,
@@ -658,6 +733,10 @@ window.TemplateDesigner = (() => {
       pushHistory();
     });
 
+    $('prop-order').addEventListener('change', (e) => {
+      setSelectedPhotoNo(Number(e.target.value));
+    });
+
     $('prop-fit').addEventListener('change', (e) => {
       const ph = getSelectedPh();
       if (!ph) return;
@@ -746,7 +825,7 @@ window.TemplateDesigner = (() => {
         const box = getBoxElementById(ph.id);
         if (box) applyBoxElementGeometry(box, ph);
         renderInspector();
-        pushHistory();
+        pushHistoryDebounced();
       }
     });
 

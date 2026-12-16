@@ -6,6 +6,7 @@ const { GIFEncoder, quantize, applyPalette } = require('gifenc');
 const { createShareServer } = require('./server');
 const { createTunnelManager } = require('./tunnel');
 const { createPaymentService } = require('./payment');
+const { decodeQrisImage } = require('./qris');
 
 let mainWindow = null;
 let hotWatcher = null;
@@ -65,8 +66,9 @@ function createDefaultEventConfig(overrides = {}) {
       defaultPrintSize: rawPay.defaultPrintSize || rawSs.paperSize || '4R',
       extraPrintPrice: rawPay.extraPrintPrice ?? 15000,
       qrisImageDataUrl: rawPay.qrisImageDataUrl || '',
+      qrisPayload: rawPay.qrisPayload || '',
       instructions: rawPay.instructions || 'Scan QRIS untuk membayar sesuai nominal yang tertera.',
-      verificationPin: rawPay.verificationPin || '1234',
+      verificationPin: rawPay.verificationPin || '',
     },
     templates: [],
     ...overrides,
@@ -92,8 +94,9 @@ function createDefaultEventConfig(overrides = {}) {
       defaultPrintSize: rawPay.defaultPrintSize || rawSs.paperSize || '4R',
       extraPrintPrice: rawPay.extraPrintPrice ?? 15000,
       qrisImageDataUrl: rawPay.qrisImageDataUrl || '',
+      qrisPayload: rawPay.qrisPayload || '',
       instructions: rawPay.instructions || 'Scan QRIS untuk membayar sesuai nominal yang tertera.',
-      verificationPin: rawPay.verificationPin || '1234',
+      verificationPin: rawPay.verificationPin || '',
     },
   };
 }
@@ -168,6 +171,7 @@ function getDefaultSettings() {
       midtransServerKey: '',
       xenditSecretKey: '',
       xenditWebhookToken: '',
+      danaNotifSecret: '',
     },
   };
 }
@@ -180,11 +184,16 @@ function loadSettings() {
     try {
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
       settings = { ...getDefaultSettings(), ...parsed };
+      settings.paymentGateway = { ...getDefaultSettings().paymentGateway, ...(parsed.paymentGateway || {}) };
     } catch (_) {
       settings = getDefaultSettings();
     }
   }
   fs.mkdirSync(settings.outputDir, { recursive: true });
+  if (!settings.paymentGateway.danaNotifSecret) {
+    settings.paymentGateway.danaNotifSecret = require('crypto').randomBytes(16).toString('hex');
+    persistSettings();
+  }
 }
 
 function persistSettings() {
@@ -450,8 +459,12 @@ ipcMain.handle('payment:admin-reject', (_event, { eventId, txId, pin, reason }) 
 
 ipcMain.handle('payment:verify-staff-pin', (_event, { eventId, pin }) => {
   const ev = loadEventFromDisk(eventId);
-  if (!ev) return false;
-  return paymentService.verifyStaffPin(ev, pin);
+  if (!ev) return { ok: false, error: 'Event tidak ditemukan' };
+  try {
+    return { ok: paymentService.verifyStaffPin(ev, pin) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
 ipcMain.handle('session:can-start', (_event, payload) => paymentService.assertSessionUnlocked(payload));
@@ -464,7 +477,10 @@ ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:save', (_event, patch) => {
   const prevHot = `${settings.cameraMode}:${settings.hotFolderPath}`;
   const prevTunnel = `${settings.publicQrEnabled}:${settings.cloudflareToken}:${settings.customPublicBaseUrl}`;
+  const prevGw = settings.paymentGateway || {};
   settings = { ...settings, ...patch };
+  // Secret webhook tidak pernah ditimpa dari UI
+  settings.paymentGateway = { ...prevGw, ...(patch.paymentGateway || {}), danaNotifSecret: prevGw.danaNotifSecret };
   if (settings.outputDir) {
     fs.mkdirSync(settings.outputDir, { recursive: true });
   }
@@ -487,6 +503,24 @@ ipcMain.handle('settings:save', (_event, patch) => {
     mainWindow.setTitle(`${settings.brandName} — Photobooth Studio`);
   }
   return settings;
+});
+
+ipcMain.handle('qris:decode', (_event, dataUrl) => {
+  try {
+    const info = decodeQrisImage(dataUrl);
+    return { ok: true, payload: info.payload, merchantName: info.merchantName, merchantCity: info.merchantCity, isStatic: info.isStatic };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('payment:dana-webhook-info', () => {
+  const srv = shareServer.getStatus(settings.preferredLanIp);
+  const ip = srv.chosenIp || '127.0.0.1';
+  return {
+    url: `http://${ip}:${srv.port}/api/payment/webhook/dana-notif`,
+    secret: settings.paymentGateway?.danaNotifSecret || '',
+  };
 });
 
 ipcMain.handle('dialog:choose-folder', async (_event, title) => {

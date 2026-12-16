@@ -281,7 +281,7 @@
                 <div class="form-grid-2">
                   <div class="field-group">
                     <label for="cfg-pay-pin">PIN Verifikasi Petugas / Kasir (Wajib)</label>
-                    <input type="text" id="cfg-pay-pin" class="input-dark" maxlength="12" value="1234" placeholder="Default: 1234" />
+                    <input type="password" id="cfg-pay-pin" class="input-dark" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="Min. 4 digit, jangan 1234" />
                   </div>
                   <div class="field-group">
                     <label>Cadangan Gambar QRIS Manual (Jika Gateway Belum Aktif)</label>
@@ -431,6 +431,11 @@
                   <input type="number" step="any" id="prop-rot-num" class="input-dark" min="-180" max="180" style="width:82px;" />
                   <input type="range" id="prop-rot" min="-180" max="180" step="0.5" value="0" style="flex:1;" />
                 </div>
+              </div>
+              <div class="field-group">
+                <label for="prop-order">Kotak ini diisi</label>
+                <select id="prop-order" class="input-dark"></select>
+                <p class="muted-note" id="prop-order-hint"></p>
               </div>
               <div class="field-group">
                 <label for="prop-fit">Photo Fitting Mode</label>
@@ -670,6 +675,9 @@
               <button type="button" class="btn btn-accent btn-sm" id="btn-retry-camera">Hubungkan Ulang</button>
             </div>
           </div>
+
+          <!-- Live Filter Picker -->
+          <div class="capture-filter-bar" id="capture-filter-bar"></div>
 
           <!-- Bottom Shutter / Retake Console -->
           <div class="capture-console">
@@ -1057,6 +1065,7 @@
                 <option value="none">Manual Verification Only (Belum Ada Gateway)</option>
                 <option value="midtrans">Midtrans Core API (Dynamic QRIS)</option>
                 <option value="xendit">Xendit QR Codes API (Dynamic QRIS)</option>
+                <option value="dana-notif">QRIS DANA Sendiri + Notifikasi HP (MacroDroid)</option>
               </select>
             </div>
             <div class="field-group">
@@ -1080,6 +1089,25 @@
             <div class="field-group">
               <label for="set-gw-xendit-token">Xendit Callback Verification Token</label>
               <input type="password" id="set-gw-xendit-token" class="input-dark" placeholder="Opsional untuk webhook" />
+            </div>
+          </div>
+          <div id="gw-dana-fields">
+            <p class="muted-note">QRIS statis yang di-upload di Pengaturan Event diubah otomatis jadi QRIS bernominal + kode unik. HP penerima DANA (MacroDroid) mengirim notifikasi "Pembayaran Masuk" ke alamat di bawah, dan sesi terbuka otomatis. HP dan laptop harus satu WiFi.</p>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label for="set-dana-webhook-url">URL Webhook (isi di MacroDroid)</label>
+                <div class="inline-row">
+                  <input type="text" id="set-dana-webhook-url" class="input-dark" readonly />
+                  <button type="button" class="btn btn-outline btn-sm" data-copy-target="set-dana-webhook-url">Salin</button>
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="set-dana-webhook-secret">Header X-Booth-Secret (rahasia)</label>
+                <div class="inline-row">
+                  <input type="password" id="set-dana-webhook-secret" class="input-dark" readonly />
+                  <button type="button" class="btn btn-outline btn-sm" data-copy-target="set-dana-webhook-secret">Salin</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

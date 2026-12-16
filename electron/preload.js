@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('lumibooth', {
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   chooseFolder: (title) => ipcRenderer.invoke('dialog:choose-folder', title),
   chooseImageFile: (title) => ipcRenderer.invoke('dialog:choose-image', title),
+  decodeQris: (dataUrl) => ipcRenderer.invoke('qris:decode', dataUrl),
+  getDanaWebhookInfo: () => ipcRenderer.invoke('payment:dana-webhook-info'),
   openOutputFolder: () => ipcRenderer.invoke('shell:open-output'),
   openExternalUrl: (url) => ipcRenderer.invoke('shell:open-external', url),
   getServerInfo: () => ipcRenderer.invoke('server:info'),

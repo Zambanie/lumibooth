@@ -2,3 +2,8 @@
 
 dist/
 bin/cloudflared.exe
+android-bridge/**/build/
+android-bridge/.gradle/
+android-bridge/local.properties
+
+*.apk

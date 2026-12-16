@@ -1987,3 +1987,22 @@ body {
   flex-direction: column;
   gap: 10px;
 }
+
+/* Live filter picker on capture screen */
+.capture-filter-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: thin;
+}
+.capture-filter-bar .tone-btn {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.capture-filter-bar .tone-swatch {
+  width: 18px;
+  height: 18px;
+}

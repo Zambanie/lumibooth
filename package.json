@@ -52,7 +52,8 @@
   "license": "MIT",
   "dependencies": {
     "gifenc": "^1.0.3",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "jsqr": "^1.4.0"
   },
   "devDependencies": {
     "electron": "^35.0.0",
