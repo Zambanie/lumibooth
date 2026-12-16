@@ -305,7 +305,64 @@ window.BoothRenderer = (() => {
     });
   }
 
+  // BOOMERANG GIF: frame direkam maju lalu mundur (ping-pong), dengan bingkai & judul event
+  async function generateBoomerangGifDataUrl({
+    frames,
+    filter = null,
+    brightness = 100,
+    contrast = 100,
+    accentColor = '#c89d5c',
+    eventTitle = '',
+  }) {
+    const list = (frames || []).filter(Boolean);
+    if (list.length < 2) return null;
+    const imgs = (await Promise.all(list.map((u) => loadImage(u)))).filter(Boolean);
+    if (imgs.length < 2) return null;
+
+    const W = 400;
+    const pad = 16;
+    const footer = eventTitle ? 40 : 16;
+    const innerW = W - pad * 2;
+    const innerH = Math.round(innerW * ((imgs[0].height || 5) / (imgs[0].width || 4)));
+    const H = pad + innerH + footer;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const filterStr = buildFilterString(filter, brightness, contrast);
+
+    const order = [];
+    for (let i = 0; i < imgs.length; i++) order.push(i);
+    for (let i = imgs.length - 2; i >= 1; i--) order.push(i);
+
+    const rgbaFrames = [];
+    for (const i of order) {
+      ctx.fillStyle = '#14161a';
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.filter = filterStr;
+      ctx.drawImage(imgs[i], pad, pad, innerW, innerH);
+      ctx.restore();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(pad - 5, pad - 5, innerW + 10, innerH + 10);
+      if (eventTitle) {
+        ctx.fillStyle = '#f5f2eb';
+        ctx.font = '600 14px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(eventTitle.toUpperCase(), W / 2, H - footer / 2 + 2, W - pad * 2);
+      }
+      const data = ctx.getImageData(0, 0, W, H).data;
+      rgbaFrames.push(new Uint8Array(data.buffer.slice(0)));
+    }
+
+    return window.lumibooth.encodeGif({ width: W, height: H, frames: rgbaFrames, delayMs: 70 });
+  }
+
   return {
+    generateBoomerangGifDataUrl,
     getShotLayout,
     getPhotoNo,
     loadImage,

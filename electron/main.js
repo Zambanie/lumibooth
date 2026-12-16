@@ -57,6 +57,7 @@ function createDefaultEventConfig(overrides = {}) {
       soundEnabled: true,
       livePhotoEnabled: true,
       slideshowGifEnabled: true,
+      boomerangEnabled: true,
       paperSize: '4R',
       ...rawSs,
     },
@@ -85,6 +86,7 @@ function createDefaultEventConfig(overrides = {}) {
       soundEnabled: true,
       livePhotoEnabled: true,
       slideshowGifEnabled: true,
+      boomerangEnabled: true,
       paperSize: '4R',
       ...rawSs,
     },
@@ -664,6 +666,11 @@ ipcMain.handle('session:save', async (_event, payload) => {
     if (slideBuf) fs.writeFileSync(path.join(sessionDir, 'slideshow.gif'), slideBuf);
   }
 
+  if (payload.boomerangGifDataUrl) {
+    const boomBuf = decodeDataUrl(payload.boomerangGifDataUrl);
+    if (boomBuf) fs.writeFileSync(path.join(sessionDir, 'boomerang.gif'), boomBuf);
+  }
+
   if (Array.isArray(payload.rawPhotos)) {
     payload.rawPhotos.forEach((rawUrl, i) => {
       const rawBuf = decodeDataUrl(rawUrl);
@@ -682,6 +689,7 @@ ipcMain.handle('session:save', async (_event, payload) => {
     caption: payload.caption || '',
     hasLiveGif: Boolean(payload.liveGifDataUrl),
     hasSlideshowGif: Boolean(payload.slideshowGifDataUrl),
+    hasBoomerangGif: Boolean(payload.boomerangGifDataUrl),
   };
   fs.writeFileSync(path.join(sessionDir, 'meta.json'), JSON.stringify(meta, null, 2), 'utf-8');
 
@@ -763,7 +771,12 @@ ipcMain.handle('session:detail', async (_event, sessionId) => {
     color: { dark: '#171513', light: '#FFFFFF' },
   });
 
-  return { sessionId: safeId, stripPngDataUrl, liveGifDataUrl, slideshowGifDataUrl, shareUrl, qrDataUrl };
+  const boomPath = path.join(dir, 'boomerang.gif');
+  const boomerangGifDataUrl = fs.existsSync(boomPath)
+    ? `data:image/gif;base64,${fs.readFileSync(boomPath).toString('base64')}`
+    : null;
+
+  return { sessionId: safeId, stripPngDataUrl, liveGifDataUrl, slideshowGifDataUrl, boomerangGifDataUrl, shareUrl, qrDataUrl };
 });
 
 ipcMain.handle('session:delete', (_event, sessionId) => {

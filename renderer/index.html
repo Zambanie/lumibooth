@@ -238,6 +238,7 @@
               <label class="check-card"><input type="checkbox" id="cfg-sound" /><span>Suara Beep &amp; Shutter</span></label>
               <label class="check-card"><input type="checkbox" id="cfg-live-photo" /><span>Generate Live Photo (GIF Motion)</span></label>
               <label class="check-card"><input type="checkbox" id="cfg-slideshow-gif" /><span>Generate Animasi GIF (Slideshow Pose)</span></label>
+              <label class="check-card"><input type="checkbox" id="cfg-boomerang" /><span>Mode Boomerang (rekam 2 detik setelah foto)</span></label>
             </div>
           </div>
 
@@ -696,6 +697,17 @@
               <span class="shutter-label" id="shoot-btn-label">Tekan Tombol atau Spasi untuk Jepret</span>
             </div>
 
+            <div id="mode-boomerang" class="retake-dock hidden">
+              <div class="retake-info">
+                <strong id="boom-title">Bonus: Boomerang!</strong>
+                <span id="boom-sub">Bergerak lucu selama 2 detik, hasilnya diputar bolak-balik.</span>
+              </div>
+              <button type="button" class="btn btn-ghost" id="btn-boom-skip">Lewati</button>
+              <button type="button" class="btn btn-danger hidden" id="btn-boom-retake">↺ Ulangi</button>
+              <button type="button" class="btn btn-accent" id="btn-boom-record">● Rekam Boomerang</button>
+              <button type="button" class="btn btn-accent hidden" id="btn-boom-accept">Gunakan &amp; Lanjut →</button>
+            </div>
+
             <div id="mode-retake" class="retake-dock hidden">
               <div class="retake-info">
                 <strong>Cek Hasil Foto</strong>
@@ -767,6 +779,7 @@
           <div class="output-options">
             <label class="check-card"><input type="checkbox" id="chk-live-photo" checked /><span>Live Photo (Strip Bergerak)</span></label>
             <label class="check-card"><input type="checkbox" id="chk-slideshow-gif" checked /><span>Animasi GIF (Slideshow Pose)</span></label>
+            <label class="check-card hidden" id="row-chk-boomerang"><input type="checkbox" id="chk-boomerang" checked /><span>Boomerang</span></label>
           </div>
 
           <button type="button" class="btn btn-accent btn-lg full-width" id="btn-export-finish">
@@ -824,6 +837,17 @@
             <div class="showcase-media-box small">
               <img id="result-preview-slideshow" class="hidden" alt="Animasi GIF" />
               <span class="media-loading" id="loading-slideshow">Memproses...</span>
+            </div>
+          </div>
+
+          <div class="showcase-card anim-card hidden" id="card-boomerang">
+            <div class="card-label-row">
+              <span class="card-label">Boomerang</span>
+              <button type="button" class="link-btn" id="btn-download-boomerang">Simpan GIF</button>
+            </div>
+            <div class="showcase-media-box small">
+              <img id="result-preview-boomerang" class="hidden" alt="Boomerang" />
+              <span class="media-loading" id="loading-boomerang">Memproses...</span>
             </div>
           </div>
         </div>

@@ -42,6 +42,10 @@
       slotBursts: [],
       slotOffsets: [],
       stickers: [],
+      boomerangFrames: [],
+      boomerangGifDataUrl: null,
+      boomerangSkipped: false,
+      includeBoomerang: false,
       includeLivePhoto: true,
       includeSlideshowGif: true,
       resultPngDataUrl: null,
@@ -124,6 +128,7 @@
     } else {
       stopCamera();
     }
+    if (name !== 'capture' && state.boomStep) endBoomerangStep();
     if (name === 'edit') {
       buildStickerPicker();
       renderEditStage();
@@ -479,6 +484,7 @@
     $('cfg-sound').checked = ss.soundEnabled !== false;
     $('cfg-live-photo').checked = ss.livePhotoEnabled !== false;
     $('cfg-slideshow-gif').checked = ss.slideshowGifEnabled !== false;
+    $('cfg-boomerang').checked = ss.boomerangEnabled !== false;
 
     const pay = ev.payment || {};
     const useQris = pay.useQris !== false;
@@ -528,6 +534,7 @@
       soundEnabled: $('cfg-sound').checked,
       livePhotoEnabled: $('cfg-live-photo').checked,
       slideshowGifEnabled: $('cfg-slideshow-gif').checked,
+      boomerangEnabled: $('cfg-boomerang').checked,
     };
 
     ev.payment = {
@@ -1074,7 +1081,12 @@
       state.session.slotBursts = Array.from({ length: count }, () => []);
       state.session.slotOffsets = Array.from({ length: count }, () => ({ x: 50, y: 50 }));
       state.retakeRemaining = Array.from({ length: count }, () => (isNaN(maxR) ? 3 : maxR));
+      state.session.boomerangFrames = [];
+      state.session.boomerangSkipped = false;
+      state.session.includeBoomerang = false;
     }
+    endBoomerangStep();
+    $('mode-shutter').classList.remove('hidden');
 
     const firstEmpty = state.session.slotPhotos.findIndex((p) => !p);
     state.activeSlotIdx = firstEmpty !== -1 ? firstEmpty : 0;
@@ -1164,7 +1176,7 @@
     if (!tpl || !tpl.placeholders.length) return;
     const { shotPrimaryPh } = window.BoothRenderer.getShotLayout(tpl);
     const ph = tpl.placeholders[shotPrimaryPh[state.activeSlotIdx] ?? 0] || tpl.placeholders[0];
-    const slotRatio = (ph.width || 4) / (ph.height || 3);
+    const slotRatio = state.boomStep ? BOOM_RATIO : (ph.width || 4) / (ph.height || 3);
     const guide = $('crop-guide');
     if (guide) guide.style.display = 'none';
 
@@ -1261,7 +1273,7 @@
   }
 
   async function triggerShot() {
-    if (state.isShooting) return;
+    if (state.isShooting || state.boomStep) return;
     if (!$('mode-retake').classList.contains('hidden')) return;
 
     const ss = getEventSessionCfg();
@@ -1359,6 +1371,146 @@
     $('mode-shutter').classList.remove('hidden');
   }
 
+  // =========================================================
+  // Boomerang (rekam ~2 detik setelah semua foto, diputar maju-mundur)
+  // =========================================================
+  const BOOM_RATIO = 4 / 5;
+  const BOOM_FRAMES = 20;
+  const BOOM_INTERVAL_MS = 90;
+  let boomPreviewTimer = null;
+  let boomPendingFrames = [];
+
+  function isBoomerangAvailable() {
+    return getEventSessionCfg().boomerangEnabled !== false && state.settings.cameraMode !== 'hotfolder';
+  }
+
+  // Ambil frame video yang dipotong ke rasio tertentu (sama seperti preview object-fit: cover)
+  function captureVideoFrameCropped({ ratio, maxWidth = 600, mirror = true }) {
+    const video = $('camera-video');
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    let sw = vw;
+    let sh = vw / ratio;
+    if (sh > vh) {
+      sh = vh;
+      sw = vh * ratio;
+    }
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
+    const outW = Math.round(Math.min(maxWidth, sw));
+    const outH = Math.round(outW / ratio);
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (mirror) {
+      ctx.translate(outW, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+    return canvas.toDataURL('image/jpeg', 0.88);
+  }
+
+  function setBoomDock(stage) {
+    // stage: 'ready' | 'recording' | 'review'
+    $('mode-shutter').classList.add('hidden');
+    $('mode-retake').classList.add('hidden');
+    $('mode-boomerang').classList.remove('hidden');
+    $('btn-boom-record').classList.toggle('hidden', stage !== 'ready');
+    $('btn-boom-skip').classList.toggle('hidden', stage === 'recording');
+    $('btn-boom-retake').classList.toggle('hidden', stage !== 'review');
+    $('btn-boom-accept').classList.toggle('hidden', stage !== 'review');
+    $('boom-title').textContent =
+      stage === 'recording' ? 'Merekam... terus bergerak!' : stage === 'review' ? 'Cek Boomerang' : 'Bonus: Boomerang!';
+    $('boom-sub').textContent =
+      stage === 'review'
+        ? 'Suka hasilnya? Gunakan, atau ulangi sekali lagi.'
+        : 'Bergerak lucu selama 2 detik, hasilnya diputar bolak-balik.';
+  }
+
+  function stopBoomPreview() {
+    clearInterval(boomPreviewTimer);
+    boomPreviewTimer = null;
+  }
+
+  function startBoomerangStep() {
+    state.boomStep = true;
+    boomPendingFrames = [];
+    stopBoomPreview();
+    $('review-still-img').classList.add('hidden');
+    $('pose-title').textContent = 'Boomerang';
+    $('pose-hint').textContent = 'Lambaikan tangan, lompat, lempar confetti — gerakan kecil berulang paling bagus.';
+    setBoomDock('ready');
+    updateCropGuide();
+  }
+
+  function endBoomerangStep() {
+    state.boomStep = false;
+    stopBoomPreview();
+    $('mode-boomerang').classList.add('hidden');
+    $('review-still-img').classList.add('hidden');
+  }
+
+  async function recordBoomerang() {
+    if (state.isShooting) return;
+    const ss = getEventSessionCfg();
+    state.isShooting = true;
+    stopBoomPreview();
+    $('review-still-img').classList.add('hidden');
+    setBoomDock('recording');
+    try {
+      const overlay = $('countdown-overlay');
+      overlay.classList.remove('hidden');
+      for (let sec = 3; sec >= 1; sec--) {
+        $('countdown-number').textContent = String(sec);
+        $('countdown-label').textContent = sec === 1 ? 'Gerak!' : 'Boomerang';
+        if (ss.soundEnabled) window.BoothAudio.playBeep(sec === 1);
+        await sleep(900);
+      }
+      overlay.classList.add('hidden');
+
+      const frames = [];
+      for (let i = 0; i < BOOM_FRAMES; i++) {
+        const f = captureVideoFrameCropped({ ratio: BOOM_RATIO, maxWidth: 600, mirror: ss.mirrorSave !== false });
+        if (f) frames.push(f);
+        await sleep(BOOM_INTERVAL_MS);
+      }
+      if (frames.length < 2) {
+        showCameraError('Tidak dapat merekam boomerang dari kamera.');
+        setBoomDock('ready');
+        return;
+      }
+      boomPendingFrames = frames;
+
+      // Putar preview bolak-balik
+      const order = frames.map((_, i) => i).concat(frames.map((_, i) => i).reverse().slice(1, -1));
+      const img = $('review-still-img');
+      let k = 0;
+      img.classList.remove('hidden');
+      boomPreviewTimer = setInterval(() => {
+        img.src = frames[order[k % order.length]];
+        k += 1;
+      }, 70);
+      setBoomDock('review');
+    } finally {
+      state.isShooting = false;
+    }
+  }
+
+  function acceptBoomerang() {
+    state.session.boomerangFrames = boomPendingFrames.slice();
+    state.session.includeBoomerang = true;
+    endBoomerangStep();
+    showScreen('edit');
+  }
+
+  function skipBoomerang() {
+    state.session.boomerangSkipped = true;
+    endBoomerangStep();
+    showScreen('edit');
+  }
+
   function handleAcceptCurrentShot() {
     if (!state.pendingPhoto) return;
     const count = window.BoothRenderer.getShotLayout(state.session.template).shotCount;
@@ -1377,6 +1529,10 @@
     const filledCount = state.session.slotPhotos.filter(Boolean).length;
 
     if (filledCount >= count) {
+      if (isBoomerangAvailable() && !state.session.boomerangFrames.length && !state.session.boomerangSkipped) {
+        startBoomerangStep();
+        return;
+      }
       showScreen('edit');
       return;
     }
@@ -1451,6 +1607,8 @@
     if (!tpl) return;
     $('chk-live-photo').checked = Boolean(state.session.includeLivePhoto);
     $('chk-slideshow-gif').checked = Boolean(state.session.includeSlideshowGif);
+    $('row-chk-boomerang').classList.toggle('hidden', !state.session.boomerangFrames.length);
+    $('chk-boomerang').checked = Boolean(state.session.includeBoomerang);
     $('edit-filter-grid').querySelectorAll('.tone-btn').forEach((b) =>
       b.classList.toggle('selected', b.dataset.filterId === state.session.filterId)
     );
@@ -1754,22 +1912,28 @@
       state.session.resultPngDataUrl = exportCanvas.toDataURL('image/png');
       state.session.liveGifDataUrl = null;
       state.session.slideshowGifDataUrl = null;
+      state.session.boomerangGifDataUrl = null;
       state.extraPrintQty = 1;
 
       prepareResultShowcase();
       showScreen('result');
 
-      const [liveGif, slideshowGif] = await Promise.all([
+      const wantBoom = state.session.includeBoomerang && state.session.boomerangFrames.length > 1;
+      const [liveGif, slideshowGif, boomGif] = await Promise.all([
         state.session.includeLivePhoto
           ? window.BoothRenderer.generateLivePhotoGifDataUrl(commonOpts).catch(() => null)
           : Promise.resolve(null),
         state.session.includeSlideshowGif
           ? window.BoothRenderer.generateSlideshowGifDataUrl(commonOpts).catch(() => null)
           : Promise.resolve(null),
+        wantBoom
+          ? window.BoothRenderer.generateBoomerangGifDataUrl({ ...commonOpts, frames: state.session.boomerangFrames }).catch(() => null)
+          : Promise.resolve(null),
       ]);
 
       state.session.liveGifDataUrl = liveGif;
       state.session.slideshowGifDataUrl = slideshowGif;
+      state.session.boomerangGifDataUrl = boomGif;
       updateResultAnimBoxes();
 
       const saved = await window.lumibooth.saveSession({
@@ -1781,6 +1945,7 @@
         stripPngDataUrl: state.session.resultPngDataUrl,
         liveGifDataUrl: state.session.liveGifDataUrl,
         slideshowGifDataUrl: state.session.slideshowGifDataUrl,
+        boomerangGifDataUrl: state.session.boomerangGifDataUrl,
         rawPhotos: state.session.slotPhotos,
       });
 
@@ -1806,13 +1971,17 @@
 
     const wantLive = Boolean(state.session.includeLivePhoto);
     const wantSlide = Boolean(state.session.includeSlideshowGif);
+    const wantBoom = Boolean(state.session.includeBoomerang && (state.session.boomerangFrames.length || state.session.boomerangGifDataUrl));
     const grid = $('result-grid-3');
     const animCol = $('result-anim-col');
 
-    grid.classList.toggle('no-anim', !wantLive && !wantSlide);
-    animCol.classList.toggle('hidden', !wantLive && !wantSlide);
+    grid.classList.toggle('no-anim', !wantLive && !wantSlide && !wantBoom);
+    animCol.classList.toggle('hidden', !wantLive && !wantSlide && !wantBoom);
     $('card-live-photo').classList.toggle('hidden', !wantLive);
     $('card-slideshow-gif').classList.toggle('hidden', !wantSlide);
+    $('card-boomerang').classList.toggle('hidden', !wantBoom);
+    $('result-preview-boomerang').classList.add('hidden');
+    $('loading-boomerang').classList.remove('hidden');
 
     $('result-preview-live').classList.add('hidden');
     $('loading-live').classList.remove('hidden');
@@ -1828,6 +1997,11 @@
       $('result-preview-live').src = state.session.liveGifDataUrl;
       $('result-preview-live').classList.remove('hidden');
       $('loading-live').classList.add('hidden');
+    }
+    if (state.session.boomerangGifDataUrl) {
+      $('result-preview-boomerang').src = state.session.boomerangGifDataUrl;
+      $('result-preview-boomerang').classList.remove('hidden');
+      $('loading-boomerang').classList.add('hidden');
     }
     if (state.session.slideshowGifDataUrl) {
       $('result-preview-slideshow').src = state.session.slideshowGifDataUrl;
@@ -2179,6 +2353,8 @@
         state.session.slideshowGifDataUrl = detail.slideshowGifDataUrl;
         state.session.includeLivePhoto = Boolean(detail.liveGifDataUrl);
         state.session.includeSlideshowGif = Boolean(detail.slideshowGifDataUrl);
+        state.session.boomerangGifDataUrl = detail.boomerangGifDataUrl || null;
+        state.session.includeBoomerang = Boolean(detail.boomerangGifDataUrl);
         state.session.shareUrl = detail.shareUrl;
         state.session.qrDataUrl = detail.qrDataUrl;
         state.session.savedSessionId = detail.sessionId;
@@ -2427,6 +2603,16 @@
     $('btn-download-live').addEventListener('click', () =>
       downloadDataUrl(state.session.liveGifDataUrl, `${state.session.savedSessionId || 'live'}-live.gif`)
     );
+    $('btn-download-boomerang').addEventListener('click', () =>
+      downloadDataUrl(state.session.boomerangGifDataUrl, `${state.session.savedSessionId || 'boomerang'}-boomerang.gif`)
+    );
+    $('btn-boom-record').addEventListener('click', recordBoomerang);
+    $('btn-boom-retake').addEventListener('click', recordBoomerang);
+    $('btn-boom-accept').addEventListener('click', acceptBoomerang);
+    $('btn-boom-skip').addEventListener('click', skipBoomerang);
+    $('chk-boomerang').addEventListener('change', (e) => {
+      state.session.includeBoomerang = e.target.checked;
+    });
     $('btn-download-slideshow').addEventListener('click', () =>
       downloadDataUrl(state.session.slideshowGifDataUrl, `${state.session.savedSessionId || 'animasi'}-slideshow.gif`)
     );
