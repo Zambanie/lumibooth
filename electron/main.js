@@ -139,8 +139,9 @@ function loadEventFromDisk(eventId) {
 
 function getDefaultSettings() {
   return {
-    brandName: 'Atelier Booth',
-    brandSubtitle: 'EVENT & WEDDING PHOTOGRAPHY',
+    brandName: 'Athelier Booth',
+    brandSubtitle: 'Photobooth acara & pernikahan',
+    brandLogoDataUrl: '',
     eventTitle: 'The Reception',
     idleCoverDataUrl: '',
     outputDir: path.join(app.getPath('pictures'), 'AtelierBooth'),
@@ -199,6 +200,9 @@ function loadSettings() {
       settings = { ...getDefaultSettings(), ...parsed };
       settings.paymentGateway = { ...getDefaultSettings().paymentGateway, ...(parsed.paymentGateway || {}) };
       settings.googleDrive = { ...getDefaultSettings().googleDrive, ...(parsed.googleDrive || {}) };
+      // Migrasi nama brand lama
+      if (settings.brandName === 'Atelier Booth' || settings.brandName === 'ATELIER BOOTH PRO') settings.brandName = 'Athelier Booth';
+      if (settings.brandSubtitle === 'EVENT & WEDDING PHOTOGRAPHY') settings.brandSubtitle = 'Photobooth acara & pernikahan';
     } catch (_) {
       settings = getDefaultSettings();
     }
@@ -309,14 +313,16 @@ function decodeDataUrl(dataUrl) {
 }
 
 function createWindow() {
+  const appIcon = path.join(__dirname, '..', 'renderer', 'assets', 'logo.png');
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
+    icon: fs.existsSync(appIcon) ? appIcon : undefined,
     minWidth: 980,
     minHeight: 680,
     backgroundColor: '#FAF8F5',
     autoHideMenuBar: true,
-    title: `${settings.brandName} — Photobooth Studio`,
+    title: settings.brandName || 'Athelier Booth',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -548,7 +554,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
     });
   }
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.setTitle(`${settings.brandName} — Photobooth Studio`);
+    mainWindow.setTitle(settings.brandName || 'Athelier Booth');
   }
   return settings;
 });

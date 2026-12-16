@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atelier Booth Pro — Studio Photobooth Suite</title>
+  <title>Athelier Booth</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="layout.css" />
 </head>
 <body>
   <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
@@ -22,52 +23,58 @@
   <!-- ========================================================= -->
   <!-- 1. WELCOME SCREEN                                         -->
   <!-- ========================================================= -->
+
+  <!-- Sidebar admin (tampil di layar operator) -->
+  <aside class="admin-sidebar" id="admin-sidebar" aria-label="Navigasi admin">
+    <div class="side-brand">
+      <img id="ui-brand-logo" src="assets/logo.png" alt="" />
+      <div>
+        <div class="side-brand-name" id="ui-brand-name">Athelier Booth</div>
+        <div class="side-brand-sub" id="ui-brand-sub">Photobooth acara &amp; pernikahan</div>
+      </div>
+    </div>
+    <nav class="side-nav">
+      <button type="button" data-nav="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg>Beranda</button>
+      <button type="button" data-nav="events"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Event</button>
+      <button type="button" data-nav="report"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Laporan</button>
+      <button type="button" data-nav="gallery"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1"/><rect x="13" y="4" width="7" height="6" rx="1"/><rect x="13" y="12" width="7" height="8" rx="1"/><rect x="4" y="15" width="7" height="5" rx="1"/></svg>Galeri</button>
+      <button type="button" data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Pengaturan</button>
+    </nav>
+    <div class="side-foot">
+      <span class="status-pill" id="chip-camera">Kamera: Memeriksa...</span>
+      <span class="status-pill" id="chip-network">QR Publik: Memeriksa...</span>
+      <button type="button" class="side-link" id="btn-fullscreen">Layar penuh</button>
+    </div>
+  </aside>
+
   <section id="screen-welcome" class="screen active">
     <div class="studio-shell welcome-shell">
       <header class="studio-topbar">
-        <div class="brand-lockup">
-          <div class="brand-emblem">A</div>
-          <div>
-            <div class="brand-title" id="ui-brand-name">ATELIER BOOTH PRO</div>
-            <div class="brand-sub" id="ui-brand-sub">COMMERCIAL EVENT PHOTOBOOTH SUITE</div>
-          </div>
-        </div>
+
         <div class="topbar-status-group">
-          <span class="status-pill" id="chip-camera">Kamera: Memeriksa...</span>
-          <span class="status-pill" id="chip-network">QR Publik: Memeriksa...</span>
           <button type="button" class="btn btn-outline btn-sm" id="btn-welcome-gallery">Galeri Hasil</button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-welcome-hardware">Hardware Setup</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-fullscreen">Layar Penuh</button>
         </div>
       </header>
 
-      <div class="welcome-hero">
-        <div class="welcome-copy">
-          <h1>Siapkan acara, lalu buka bilik fotonya.</h1>
-          <p>
-            Setiap acara punya harga, QRIS, dan template sendiri. Saat tamu mulai datang, jalankan mode pelanggan dari dashboard.
-          </p>
+      <div class="welcome-hero home-grid">
+        <section class="home-today">
+          <p class="home-date" id="home-date"></p>
+          <h1>Selamat datang kembali.</h1>
+          <div class="home-figures">
+            <div><strong id="welcome-today-revenue">Rp0</strong><span>pendapatan hari ini</span></div>
+            <div><strong id="welcome-today-sessions">0</strong><span>sesi foto hari ini</span></div>
+            <div><strong id="welcome-event-count">0</strong><span>event tersimpan</span></div>
+          </div>
           <div class="welcome-cta-bar">
-            <button type="button" class="btn btn-accent btn-xl" id="btn-enter-dashboard">
-              Buka dashboard event
-            </button>
-            <button type="button" class="btn btn-outline btn-xl" id="btn-quick-create-event">
-              Buat event baru
-            </button>
+            <button type="button" class="btn btn-accent btn-xl" id="btn-enter-dashboard">Buka daftar event</button>
+            <button type="button" class="btn btn-outline btn-xl" id="btn-quick-create-event">Buat event baru</button>
           </div>
-        </div>
-
-        <div class="welcome-feature-panel">
-          <div class="feature-stat-card">
-            <span class="stat-label">Event tersimpan</span>
-            <strong class="stat-value" id="welcome-event-count">0</strong>
-          </div>
-          <ol class="welcome-steps">
-            <li><strong>Buat event</strong><span>Isi nama acara, harga paket, dan PIN petugas.</span></li>
-            <li><strong>Rancang template</strong><span>Atur kotak foto, background, dan harga per template.</span></li>
-            <li><strong>Jalankan booth</strong><span>Tamu memilih template, membayar, lalu berfoto sendiri.</span></li>
-          </ol>
-        </div>
+        </section>
+        <section class="home-checklist">
+          <h2>Kesiapan booth</h2>
+          <ul id="home-checks"></ul>
+        </section>
       </div>
     </div>
   </section>
@@ -544,6 +551,7 @@
   <section id="screen-customer-welcome" class="screen">
     <div class="customer-idle-shell" id="customer-idle-stage">
       <div class="customer-idle-card">
+        <img class="cust-brand-mark" id="cust-brand-logo" src="assets/logo-mark.png" alt="" />
         <div id="cust-cover-wrap" class="cust-cover-wrap hidden">
           <img id="cust-cover-img" alt="Event Cover" />
         </div>
@@ -556,7 +564,7 @@
         </button>
       </div>
       <div class="cust-idle-footer">
-        <span>Tahan pojok kiri atas 2 detik (atau Ctrl+Shift+S) untuk keluar ke Admin Dashboard</span>
+        <span>Ketuk di mana saja untuk mulai</span>
       </div>
     </div>
   </section>
@@ -1051,13 +1059,36 @@
   </div>
 
   <!-- GLOBAL HARDWARE & TUNNEL SETUP MODAL -->
-  <div class="modal-backdrop hidden" id="modal-settings">
+  <div class="modal-backdrop hidden as-page" id="modal-settings">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>Pengaturan perangkat</h2>
+        <h2>Pengaturan</h2>
         <button type="button" class="link-btn" id="btn-close-settings">Tutup</button>
       </div>
       <div class="modal-body">
+        <div class="settings-group">
+          <h3>Identitas brand</h3>
+          <div class="brand-ident">
+            <img id="set-brand-logo-preview" src="assets/logo.png" alt="Logo" />
+            <div class="brand-ident-fields">
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="set-brand-name">Nama brand</label>
+                  <input type="text" id="set-brand-name" class="input-dark" maxlength="40" />
+                </div>
+                <div class="field-group">
+                  <label for="set-brand-sub">Keterangan singkat</label>
+                  <input type="text" id="set-brand-sub" class="input-dark" maxlength="60" />
+                </div>
+              </div>
+              <div class="inline-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-brand-logo">Ganti logo</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-brand-logo-reset">Pakai logo bawaan</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="settings-group">
           <h3>Kamera &amp; DSLR</h3>
           <div class="form-grid-2">
@@ -1228,7 +1259,7 @@
   </div>
 
   <!-- GALLERY MODAL -->
-  <div class="modal-backdrop hidden" id="modal-report">
+  <div class="modal-backdrop hidden as-page" id="modal-report">
     <div class="modal-card modal-wide report-card">
       <div class="modal-head">
         <h2>Laporan Penjualan</h2>
@@ -1278,7 +1309,7 @@
     </div>
   </div>
 
-  <div class="modal-backdrop hidden" id="modal-gallery">
+  <div class="modal-backdrop hidden as-page" id="modal-gallery">
     <div class="modal-card modal-wide">
       <div class="modal-head">
         <h2>Galeri Hasil Sesi</h2>

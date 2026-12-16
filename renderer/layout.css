@@ -1,0 +1,882 @@
+/* =====================================================================
+   Athelier Booth — struktur & tampilan
+   Dua dunia:
+   1. Ruang operator (admin): terang & rapi, sidebar tinta gelap seperti
+      kotak logo, aksen emas hanya sebagai penanda.
+   2. Ruang tamu (kiosk): gelap, kamera jadi panggung, hasil tampil
+      sebagai cetakan foto berbingkai putih.
+   File ini dimuat setelah styles.css & theme.css.
+   ===================================================================== */
+
+:root {
+  --ab-ink: #1e1418;          /* warna kotak logo */
+  --ab-ink-2: #2a1e23;
+  --ab-gold: #cd9e55;         /* warna huruf AR */
+  --ab-gold-deep: #9a7032;    /* emas yang terbaca di atas putih */
+  --ab-page: #f3f2f0;
+  --ab-card: #ffffff;
+  --ab-line: #e2dfdb;
+  --ab-text: #1e1418;
+  --ab-text-2: #6d6367;
+  --ab-ok: #3f7d5a;
+  --ab-warn: #b5652b;
+  --ab-side-w: 244px;
+}
+
+/* =====================================================================
+   1. ADMIN — variabel tema diganti ke versi terang
+   ===================================================================== */
+body.admin-mode {
+  --velvet: var(--ab-page);
+  --velvet-deep: #e9e7e4;
+  --booth: var(--ab-card);
+  --booth-raised: #f7f6f4;
+  --seam: var(--ab-line);
+  --paper: var(--ab-text);
+  --paper-dim: var(--ab-text-2);
+  --brass: var(--ab-ink);
+  --brass-bright: #3b2b32;
+  --brass-ink: #ffffff;
+  --bg-deep: var(--ab-page);
+  --bg-panel: var(--ab-card);
+  --bg-elevated: #f7f6f4;
+  --bg-input: #ffffff;
+  --border: rgba(30, 20, 24, 0.09);
+  --border-strong: rgba(30, 20, 24, 0.17);
+  --ink: var(--ab-text);
+  --ink-muted: var(--ab-text-2);
+  --accent: var(--ab-ink);
+  --accent-hover: #3b2b32;
+  --accent-ink: #fff;
+  --shadow-lg: 0 24px 60px rgba(30, 20, 24, 0.16);
+  background: var(--ab-page);
+  color: var(--ab-text);
+  padding-left: var(--ab-side-w);
+}
+
+/* ---------- Sidebar ---------- */
+.admin-sidebar { display: none; }
+body.admin-mode .admin-sidebar {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--ab-side-w);
+  z-index: 1300;
+  background: var(--ab-ink);
+  color: #efe6dc;
+  padding: 22px 14px 18px;
+  gap: 26px;
+}
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+}
+.side-brand img {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  flex: none;
+  box-shadow: 0 0 0 1px rgba(205, 158, 85, 0.35);
+  object-fit: cover;
+}
+.side-brand-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 560;
+  line-height: 1.1;
+  color: #f6eee4;
+}
+.side-brand-sub {
+  font-size: 11.5px;
+  color: rgba(239, 230, 220, 0.55);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-nav button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: rgba(239, 230, 220, 0.68);
+  cursor: pointer;
+  position: relative;
+}
+.side-nav button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.side-nav button:hover { color: #fff; background: rgba(255, 255, 255, 0.04); }
+.side-nav button.active {
+  color: #fff;
+  background: rgba(205, 158, 85, 0.12);
+}
+.side-nav button.active::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ab-gold);
+}
+.side-nav button.active svg { color: var(--ab-gold); }
+.side-nav button:focus-visible { outline: 2px solid var(--ab-gold); outline-offset: 1px; }
+.side-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+}
+.side-foot .status-pill {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 2px 0 !important;
+  font-size: 12px !important;
+  color: rgba(239, 230, 220, 0.6) !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.side-foot .status-pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(239, 230, 220, 0.3);
+  flex: none;
+}
+.side-foot .status-pill.ok::before,
+.side-foot .status-pill.online::before,
+.side-foot .status-pill.success::before { background: #7bc29a; }
+.side-foot .status-pill.warn::before,
+.side-foot .status-pill.offline::before,
+.side-foot .status-pill.error::before { background: #e39a5a; }
+.side-link {
+  all: unset;
+  cursor: pointer;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: rgba(239, 230, 220, 0.75);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(239, 230, 220, 0.25);
+  align-self: flex-start;
+}
+.side-link:hover { color: #fff; }
+
+/* Tombol navigasi lama di topbar: fungsinya sudah dipindah ke sidebar */
+body.admin-mode #btn-events-welcome,
+body.admin-mode #btn-events-report,
+body.admin-mode #btn-events-hardware,
+body.admin-mode #btn-welcome-gallery,
+body.admin-mode #btn-welcome-hardware,
+body.admin-mode #screen-welcome .studio-topbar { display: none !important; }
+
+/* ---------- Kerangka halaman admin ---------- */
+body.admin-mode .screen.active { animation: none; }
+body.admin-mode .studio-topbar {
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom: 1px solid var(--ab-line);
+  height: 76px;
+  padding: 0 36px;
+}
+body.admin-mode .topbar-heading h2 { font-size: 26px; color: var(--ab-text); }
+body.admin-mode .topbar-heading p { font-size: 13.5px; }
+body.admin-mode .btn { border-radius: 9px; box-shadow: none; }
+body.admin-mode .btn-accent:hover:not(:disabled) { background: #3b2b32; }
+body.admin-mode .btn-outline { background: #fff; border-color: var(--ab-line); color: var(--ab-text); }
+body.admin-mode .btn-outline:hover:not(:disabled) { border-color: var(--ab-text); color: var(--ab-text); }
+body.admin-mode .btn-ghost { color: var(--ab-text-2); }
+body.admin-mode .btn-ghost:hover:not(:disabled) { color: var(--ab-text); background: rgba(30, 20, 24, 0.05); }
+body.admin-mode .btn-danger { border-color: rgba(181, 61, 50, 0.35); color: #a8382f; background: #fff; }
+body.admin-mode .btn:focus-visible,
+body.admin-mode input:focus-visible,
+body.admin-mode select:focus-visible,
+body.admin-mode textarea:focus-visible { outline: 2px solid var(--ab-gold-deep); outline-offset: 2px; }
+body.admin-mode .input-dark,
+body.admin-mode input[type='text'],
+body.admin-mode input[type='number'],
+body.admin-mode input[type='password'],
+body.admin-mode input[type='date'],
+body.admin-mode select,
+body.admin-mode textarea {
+  background: #fff;
+  border: 1px solid var(--ab-line);
+  color: var(--ab-text);
+  box-shadow: inset 0 1px 0 rgba(30, 20, 24, 0.02);
+}
+body.admin-mode .input-dark:focus,
+body.admin-mode select:focus,
+body.admin-mode textarea:focus { border-color: var(--ab-text); }
+body.admin-mode ::placeholder { color: #a59ca0; }
+body.admin-mode label,
+body.admin-mode .field-group label { color: var(--ab-text); font-weight: 560; font-size: 13px; }
+body.admin-mode .muted-note,
+body.admin-mode .field-hint { color: var(--ab-text-2); }
+
+/* ---------- Beranda ---------- */
+body.admin-mode .home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 28px;
+  padding: 44px 44px;
+  align-items: start;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  min-height: 0;
+}
+.home-today { padding-top: 4px; }
+.home-date {
+  font-size: 14px;
+  color: var(--ab-text-2);
+  margin: 0 0 6px;
+}
+.home-today h1 {
+  font-size: clamp(36px, 3.6vw, 52px);
+  line-height: 1.05;
+  margin: 0 0 34px;
+  color: var(--ab-text);
+  font-weight: 540;
+}
+.home-figures {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  border-top: 1px solid var(--ab-text);
+  margin-bottom: 34px;
+}
+.home-figures > div {
+  padding: 18px 20px 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.home-figures > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--ab-line);
+}
+.home-figures strong {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 520;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ab-text);
+  line-height: 1.1;
+}
+.home-figures > div:first-child strong { font-size: 40px; }
+.home-figures span { font-size: 13px; color: var(--ab-text-2); }
+body.admin-mode .welcome-cta-bar {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-start;
+  margin: 0;
+}
+body.admin-mode .welcome-cta-bar .btn-xl { font-size: 15px; padding: 13px 22px; min-height: 0; }
+.home-checklist {
+  background: #fff;
+  border: 1px solid var(--ab-line);
+  border-radius: 14px;
+  padding: 22px 22px 10px;
+}
+.home-checklist h2 {
+  font-size: 19px;
+  margin: 0 0 6px;
+  color: var(--ab-text);
+}
+#home-checks { list-style: none; margin: 0; padding: 0; }
+#home-checks li {
+  display: flex;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid var(--ab-line);
+}
+#home-checks li:first-child { border-top: 0; }
+#home-checks li i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  margin-top: 1px;
+  border: 1.5px dashed #b9b0b4;
+  position: relative;
+}
+#home-checks li.ok i { border: 0; background: var(--ab-ok); }
+#home-checks li.ok i::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#home-checks strong { display: block; font-size: 14px; color: var(--ab-text); }
+#home-checks span { display: block; font-size: 13px; color: var(--ab-text-2); margin-top: 1px; }
+#home-checks li.todo strong { color: var(--ab-warn); }
+
+/* ---------- Daftar event ---------- */
+body.admin-mode .dashboard-content { padding: 26px 36px 36px; }
+body.admin-mode .dashboard-toolbar { margin-bottom: 18px; }
+body.admin-mode .search-box { max-width: 420px; }
+body.admin-mode .events-grid {
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 16px;
+}
+body.admin-mode .event-card {
+  background: #fff;
+  border: 1px solid var(--ab-line);
+  border-radius: 14px;
+  padding: 20px 20px 16px;
+  box-shadow: none;
+}
+body.admin-mode .event-card:hover { border-color: #cfc9c4; transform: none; }
+body.admin-mode .event-card-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 560;
+  line-height: 1.2;
+  color: var(--ab-text);
+}
+body.admin-mode .event-card-meta { color: var(--ab-text-2); font-size: 13px; margin-top: 4px; }
+body.admin-mode .event-badge {
+  background: #f3efe8;
+  color: var(--ab-gold-deep);
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+body.admin-mode .event-badge.is-cash { background: #eef1f4; color: #4d5b68; }
+body.admin-mode .event-stats-row {
+  background: transparent;
+  border-top: 1px solid var(--ab-line);
+  border-bottom: 1px solid var(--ab-line);
+  border-radius: 0;
+  padding: 12px 0;
+}
+body.admin-mode .event-card-actions { flex-wrap: wrap; }
+body.admin-mode .event-card-more { margin-left: auto; }
+body.admin-mode .event-stats-row strong { color: var(--ab-text); font-variant-numeric: tabular-nums; }
+
+/* ---------- Konfigurasi event ---------- */
+body.admin-mode .config-nav {
+  background: transparent;
+  border-right: 1px solid var(--ab-line);
+  padding: 22px 14px;
+}
+body.admin-mode .config-tab {
+  border-radius: 9px;
+  border: 0;
+  color: var(--ab-text-2);
+  background: transparent;
+}
+body.admin-mode .config-tab:hover { background: rgba(30, 20, 24, 0.04); color: var(--ab-text); }
+body.admin-mode .config-tab.active {
+  background: #fff;
+  color: var(--ab-text);
+  box-shadow: 0 0 0 1px var(--ab-line), 0 1px 2px rgba(30, 20, 24, 0.05);
+}
+body.admin-mode .config-main { background: transparent; }
+body.admin-mode .config-pane {
+  max-width: 920px;
+}
+body.admin-mode .pane-header h3 { font-size: 24px; color: var(--ab-text); }
+body.admin-mode .pane-header p { color: var(--ab-text-2); }
+body.admin-mode .config-pane .settings-group,
+body.admin-mode .config-pane .config-panel,
+body.admin-mode .config-pane .tpl-mgmt-card,
+body.admin-mode .config-pane .template-item {
+  background: #fff;
+  border: 1px solid var(--ab-line);
+}
+
+/* ---------- Modal biasa di admin (PIN, dsb.) ---------- */
+body.admin-mode .modal-backdrop { background: rgba(30, 20, 24, 0.38); }
+body.admin-mode .modal-card { background: #fff; border-color: var(--ab-line); border-radius: 14px; }
+
+/* ---------- Laporan / Galeri / Pengaturan sebagai halaman penuh ---------- */
+body.admin-mode .modal-backdrop.as-page {
+  left: var(--ab-side-w);
+  padding: 0;
+  background: var(--ab-page);
+  backdrop-filter: none;
+  align-items: stretch;
+  justify-content: stretch;
+  z-index: 1200;
+}
+body.admin-mode .modal-backdrop.as-page > .modal-card {
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--ab-page);
+}
+body.admin-mode .as-page .modal-head {
+  height: 76px;
+  padding: 0 36px;
+  border-bottom: 1px solid var(--ab-line);
+  flex: none;
+}
+body.admin-mode .as-page .modal-head h2 { font-size: 26px; color: var(--ab-text); }
+body.admin-mode .as-page .modal-head .modal-close,
+body.admin-mode .as-page .modal-head [data-close-modal],
+body.admin-mode .as-page .modal-head .btn-close { display: none; }
+body.admin-mode .as-page .modal-body {
+  padding: 28px 36px 40px;
+  flex: 1;
+}
+body.admin-mode .as-page .modal-foot {
+  padding: 14px 36px;
+  border-top: 1px solid var(--ab-line);
+  background: #fff;
+  justify-content: flex-end;
+}
+body.admin-mode #modal-settings .modal-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+body.admin-mode #modal-settings .modal-body > * { min-width: 0; }
+body.admin-mode .settings-group {
+  background: #fff;
+  border: 1px solid var(--ab-line);
+  border-radius: 14px;
+  padding: 20px 22px;
+  margin: 0;
+}
+body.admin-mode .settings-group h3 { font-size: 17px !important; margin-bottom: 12px; color: var(--ab-text) !important; }
+body.admin-mode .report-panel,
+body.admin-mode .report-kpi {
+  background: #fff;
+  border: 1px solid var(--ab-line);
+  border-radius: 14px;
+}
+body.admin-mode .report-kpi strong { color: var(--ab-text); }
+body.admin-mode .report-table td { border-color: var(--ab-line); }
+body.admin-mode .gallery-grid .gallery-item,
+body.admin-mode .gallery-item {
+  background: #fff;
+  border-color: var(--ab-line);
+}
+
+/* Identitas brand di pengaturan */
+.brand-identity-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+#set-brand-logo-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  object-fit: cover;
+  flex: none;
+  background: var(--ab-ink);
+}
+
+/* =====================================================================
+   2. KIOSK (layar tamu)
+   ===================================================================== */
+
+/* ---------- Layar sambutan ---------- */
+.customer-idle-shell {
+  cursor: pointer;
+  background:
+    radial-gradient(60% 55% at 50% 42%, rgba(205, 158, 85, 0.12), transparent 70%),
+    var(--ab-ink) !important;
+}
+.customer-idle-shell::before,
+.customer-idle-shell::after { display: none; }
+.customer-idle-card { display: flex; flex-direction: column; align-items: center; }
+.cust-brand-mark {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  margin-bottom: 30px;
+}
+#cust-event-sub {
+  font-size: 20px !important;
+  color: rgba(239, 230, 220, 0.7) !important;
+}
+.cust-event-title { color: #f6eee4 !important; }
+.cust-event-meta { color: rgba(239, 230, 220, 0.6) !important; }
+.cust-package-badge {
+  border: 0 !important;
+  border-top: 1px solid rgba(205, 158, 85, 0.35) !important;
+  border-radius: 0 !important;
+  padding: 14px 4px 0 !important;
+  margin-top: 8px;
+  color: rgba(239, 230, 220, 0.8) !important;
+  background: transparent !important;
+}
+#btn-cust-start {
+  margin-top: 34px !important;
+  background: var(--ab-gold) !important;
+  color: var(--ab-ink) !important;
+  border-radius: 999px;
+  padding: 22px 56px !important;
+}
+.cust-idle-footer {
+  bottom: 40px !important;
+  opacity: 1 !important;
+  color: rgba(239, 230, 220, 0.45);
+  font-size: 15px;
+  animation: ab-breathe 2.8s ease-in-out infinite;
+}
+@keyframes ab-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.8; }
+}
+
+/* ---------- Topbar kiosk: lebih ringan ---------- */
+#screen-customer-templates .studio-topbar,
+#screen-payment .studio-topbar,
+#screen-edit .studio-topbar,
+#screen-result .studio-topbar {
+  padding-right: 150px;
+  background: transparent;
+  border-bottom: 0;
+  backdrop-filter: none;
+  height: 88px;
+}
+#screen-customer-templates .topbar-heading h2,
+#screen-payment .topbar-heading h2,
+#screen-edit .topbar-heading h2,
+#screen-result .topbar-heading h2 { font-size: 30px; }
+
+/* ---------- Pilih template: tiap template seperti cetakan foto ---------- */
+.cust-template-stage { padding: 12px 40px 20px; }
+.cust-templates-grid {
+  gap: 44px 36px !important;
+  justify-content: center;
+  align-items: end;
+}
+.cust-tpl-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  text-align: center;
+}
+.tpl-print {
+  background: #fbf8f3;
+  padding: 10px 10px 30px;
+  border-radius: 2px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.4) inset,
+    0 18px 30px rgba(0, 0, 0, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  margin-bottom: 14px;
+  transition: transform 0.2s cubic-bezier(.2, .8, .2, 1), box-shadow 0.2s;
+  position: relative;
+}
+.tpl-print canvas {
+  display: block;
+  filter: none !important;
+  max-width: 260px;
+  max-height: 340px;
+  width: auto !important;
+  height: auto !important;
+}
+.cust-tpl-card:nth-child(3n + 1) .tpl-print { transform: rotate(-1.6deg); }
+.cust-tpl-card:nth-child(3n + 2) .tpl-print { transform: rotate(1.1deg); }
+.cust-tpl-card:nth-child(3n) .tpl-print { transform: rotate(-0.6deg); }
+.cust-tpl-card.selected .tpl-print {
+  transform: rotate(0) translateY(-10px) scale(1.03);
+  box-shadow:
+    0 0 0 3px var(--ab-gold),
+    0 30px 50px rgba(0, 0, 0, 0.55);
+}
+.cust-tpl-card.selected .tpl-print::after {
+  content: 'Dipilih';
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ab-gold-deep);
+}
+.cust-tpl-card strong { font-size: 20px !important; }
+.cust-tpl-card span { color: rgba(239, 230, 220, 0.62) !important; font-size: 13.5px; max-width: 280px; }
+.cust-tpl-card span:nth-of-type(1) { color: #f6eee4 !important; font-size: 15px; font-weight: 600; }
+
+/* ---------- Pembayaran ---------- */
+.payment-stage {
+  gap: 28px !important;
+  align-items: center !important;
+}
+.payment-summary-card,
+.payment-qris-card {
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(239, 230, 220, 0.1) !important;
+  border-radius: 18px !important;
+}
+.qris-display-frame {
+  background: #fff !important;
+  border-radius: 14px !important;
+  padding: 14px !important;
+  box-shadow: 0 0 0 6px rgba(205, 158, 85, 0.25);
+}
+.pay-price-box strong {
+  font-family: var(--font-display);
+  font-size: 44px !important;
+  font-weight: 560;
+  color: #f6eee4 !important;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pay-tpl-thumb {
+  background: #fbf8f3 !important;
+  padding: 8px 8px 22px !important;
+  border-radius: 2px !important;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Sesi foto: kamera sebagai panggung ---------- */
+.screen-studio-capture {
+  padding: 0 !important;
+  background: #120c0f !important;
+}
+.capture-ambient-frame {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.capture-header-bar {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  right: 150px;
+  z-index: 30;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  pointer-events: none;
+}
+.capture-header-bar > * { pointer-events: auto; }
+.capture-header-bar .btn,
+.capture-center-badge {
+  background: rgba(20, 13, 16, 0.62) !important;
+  border: 1px solid rgba(239, 230, 220, 0.14) !important;
+  backdrop-filter: blur(10px);
+  color: #f6eee4 !important;
+  border-radius: 999px !important;
+}
+.capture-center-badge { padding: 9px 18px !important; font-size: 14.5px; }
+.capture-body-grid {
+  flex: 1;
+  display: flex !important;
+  grid-template-columns: none !important;
+  min-height: 0;
+  padding: 0 !important;
+  gap: 0 !important;
+  position: relative;
+}
+.camera-stage-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 76px 150px 0 150px !important;
+  gap: 0 !important;
+}
+.camera-stage-inner {
+  flex: 1;
+  min-height: 0;
+  border-radius: 6px !important;
+  border: 0 !important;
+  box-shadow: 0 0 0 1px rgba(239, 230, 220, 0.08), 0 30px 80px rgba(0, 0, 0, 0.6);
+  width: 100%;
+  align-self: stretch;
+}
+.studio-corner { display: none !important; }
+.pose-guide-card {
+  background: rgba(20, 13, 16, 0.6) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(239, 230, 220, 0.12) !important;
+  border-radius: 12px !important;
+}
+.capture-filter-bar {
+  justify-content: center;
+  padding: 14px 0 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+.capture-console {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 10px 0 18px !important;
+  display: flex;
+  justify-content: center;
+  min-height: 132px;
+}
+.shutter-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.shutter-ring {
+  width: 92px !important;
+  height: 92px !important;
+  border: 4px solid #f6eee4 !important;
+  background: transparent !important;
+  box-shadow: 0 0 0 6px rgba(205, 158, 85, 0.18);
+}
+.shutter-core {
+  width: 70px !important;
+  height: 70px !important;
+  background: var(--ab-gold) !important;
+  box-shadow: none !important;
+}
+.shutter-ring:active .shutter-core { transform: scale(0.9); }
+.shutter-label { color: rgba(239, 230, 220, 0.55) !important; font-size: 13px; }
+.retake-dock {
+  background: rgba(20, 13, 16, 0.75) !important;
+  border: 1px solid rgba(239, 230, 220, 0.12) !important;
+  border-radius: 999px !important;
+  padding: 10px 10px 10px 26px !important;
+  align-self: center;
+  backdrop-filter: blur(10px);
+}
+
+/* Strip foto vertikal di kiri, seperti strip photobooth */
+.capture-filmstrip-rail {
+  position: absolute !important;
+  left: 22px;
+  top: 76px;
+  max-height: calc(100% - 100px);
+  width: 108px !important;
+  background: #fbf8f3 !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  padding: 10px 10px 14px !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  overflow: hidden;
+}
+.filmstrip-head {
+  color: var(--ab-ink) !important;
+  font-family: var(--font-display);
+  font-size: 13px !important;
+  text-align: center;
+  padding: 0 0 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.mini-slots-list {
+  flex: 1;
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px !important;
+  overflow-y: auto;
+  padding: 0 !important;
+}
+.mini-slot-item {
+  width: 100% !important;
+  aspect-ratio: 4 / 5;
+  height: auto !important;
+  flex: none;
+  background: #e8e2da !important;
+  border: 0 !important;
+  border-radius: 1px !important;
+  color: #9b8f88 !important;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.mini-slot-item.active {
+  outline: 2px solid var(--ab-gold-deep);
+  outline-offset: 2px;
+}
+.mini-slot-item img { object-fit: cover; border-radius: 0 !important; }
+
+/* Hitung mundur besar di tengah */
+.countdown-circle {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.countdown-num {
+  font-family: var(--font-display) !important;
+  font-size: 220px !important;
+  font-weight: 500;
+  color: #fff !important;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Edit & hasil ---------- */
+#screen-edit .preview-canvas-wrap,
+#screen-result .result-preview-wrap,
+#screen-result .final-canvas-wrap {
+  background: transparent !important;
+  border: 0 !important;
+}
+#screen-edit canvas,
+#screen-result .result-preview-wrap canvas,
+#screen-result .result-preview-wrap img {
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cust-idle-footer { animation: none; opacity: 0.6 !important; }
+  .tpl-print { transition: none; }
+}
+
+/* Perbaikan halaman admin */
+body.admin-mode .as-page .modal-head .link-btn[id^='btn-close'] { display: none; }
+body.admin-mode .report-range-chips { background: #fff; border-color: var(--ab-line); }
+body.admin-mode .report-range-chips button { color: var(--ab-text-2); }
+body.admin-mode .report-range-chips button.active { background: var(--ab-ink); color: #fff; }
+
+/* Stiker di layar edit: kolom tidak boleh melebar karena ukuran gambar */
+.sticker-picker { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.sticker-pick { min-width: 0; overflow: hidden; }
+.sticker-pick img { width: 100%; height: 100%; }

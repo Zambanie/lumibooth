@@ -121,6 +121,10 @@
     const target = $(`screen-${name}`);
     if (target) target.classList.add('active');
 
+    document.body.classList.toggle('admin-mode', ADMIN_SCREENS.includes(name));
+    if (!ADMIN_SCREENS.includes(name)) hideAdminPages();
+    updateNavActive();
+
     const isCustomerFlow = ['customer-templates', 'payment', 'capture', 'edit'].includes(name);
     if (!isCustomerFlow) stopSessionTimer();
     if (name !== 'payment') stopPaymentPolling();
@@ -251,6 +255,9 @@
     applyBrandUI();
     buildEditControls();
     bindEvents();
+    bindAdminSidebar();
+    document.body.classList.add('admin-mode');
+    updateNavActive();
 
     await refreshDevicesAndPrinters();
     await refreshWelcomeSummary();
@@ -295,9 +302,92 @@
     }
   }
 
+  const DEFAULT_LOGO = 'assets/logo.png';
   function applyBrandUI() {
-    $('ui-brand-name').textContent = state.settings.brandName || 'LumiBooth';
-    $('ui-brand-sub').textContent = state.settings.brandSubtitle || 'Photobooth untuk acara';
+    const name = state.settings.brandName || 'Athelier Booth';
+    const logo = state.settings.brandLogoDataUrl || DEFAULT_LOGO;
+    $('ui-brand-name').textContent = name;
+    $('ui-brand-sub').textContent = state.settings.brandSubtitle || 'Photobooth acara & pernikahan';
+    $('ui-brand-logo').src = logo;
+    const custLogo = $('cust-brand-logo');
+    if (custLogo) custLogo.src = state.settings.brandLogoDataUrl || 'assets/logo-mark.png';
+    document.title = name;
+  }
+
+  // =========================================================
+  // Shell admin: sidebar + halaman penuh (Laporan, Galeri, Pengaturan)
+  // =========================================================
+  const ADMIN_SCREENS = ['welcome', 'events', 'event-config'];
+  const PAGE_MODALS = { report: 'modal-report', gallery: 'modal-gallery', settings: 'modal-settings' };
+
+  function hideAdminPages() {
+    Object.values(PAGE_MODALS).forEach((id) => $(id).classList.add('hidden'));
+  }
+
+  function updateNavActive() {
+    let key = state.currentScreen === 'welcome' ? 'home' : 'events';
+    Object.entries(PAGE_MODALS).forEach(([k, id]) => {
+      if (!$(id).classList.contains('hidden')) key = k;
+    });
+    document.querySelectorAll('.side-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === key));
+  }
+
+  function bindAdminSidebar() {
+    document.querySelectorAll('.side-nav [data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nav = btn.dataset.nav;
+        if (nav === 'home' || nav === 'events') {
+          hideAdminPages();
+          showScreen(nav === 'home' ? 'welcome' : 'events');
+        } else if (nav === 'report') {
+          hideAdminPages();
+          openSalesReport();
+        } else if (nav === 'gallery') {
+          hideAdminPages();
+          openGalleryModal();
+        } else if (nav === 'settings') {
+          requestGlobalAdmin(() => {
+            hideAdminPages();
+            openHardwareSettingsModal();
+          });
+        }
+      });
+    });
+    const mo = new MutationObserver(updateNavActive);
+    Object.values(PAGE_MODALS).forEach((id) => mo.observe($(id), { attributes: true, attributeFilter: ['class'] }));
+  }
+
+  async function renderHomeChecks() {
+    const s = state.settings || {};
+    const list = $('home-checks');
+    if (!list) return;
+    let drive = null;
+    try {
+      drive = await window.lumibooth.getDriveStatus();
+    } catch (_) {}
+    const hasQris = Boolean(s.paymentGateway?.qrisPayload) || (state.events || []).some((e) => e.payment?.qrisPayload || e.payment?.qrisImageDataUrl);
+    const camOk = s.cameraMode === 'hotfolder' ? Boolean(s.hotFolderPath) : state.cameras.length > 0;
+    const checks = [
+      { ok: (state.events || []).length > 0, title: 'Event', ok_t: 'Sudah ada event untuk dijalankan.', no_t: 'Buat event pertama dari daftar event.' },
+      { ok: camOk, title: 'Kamera', ok_t: 'Kamera terhubung dan siap.', no_t: 'Sambungkan kamera, lalu pilih di Pengaturan.' },
+      { ok: hasQris, title: 'QRIS', ok_t: 'QRIS sudah di-upload.', no_t: 'Upload QRIS di Pengaturan supaya tamu bisa bayar.' },
+      { ok: Boolean(drive?.connected), title: 'Google Drive', ok_t: drive?.email ? `Terhubung sebagai ${drive.email}.` : 'Terhubung.', no_t: 'Hubungkan supaya tamu dapat link foto.' },
+      { ok: Boolean(s.adminPin), title: 'PIN admin', ok_t: 'Layar admin terkunci PIN.', no_t: 'Isi PIN admin supaya tamu tidak bisa masuk ke sini.' },
+    ];
+    list.innerHTML = checks
+      .map((c) => `<li class="${c.ok ? 'ok' : 'todo'}"><i></i><div><strong>${c.title}</strong><span>${c.ok ? c.ok_t : c.no_t}</span></div></li>`)
+      .join('');
+  }
+
+  async function renderHomeToday() {
+    $('home-date').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    try {
+      const all = (await window.lumibooth.listAllPayments()) || [];
+      const today = localDateKey(new Date());
+      const paid = all.filter((t) => t.status === 'PAID' && localDateKey(t.verifiedAt || t.createdAt) === today);
+      $('welcome-today-revenue').textContent = formatRupiah(paid.reduce((a, t) => a + (Number(t.amount) || 0), 0));
+      $('welcome-today-sessions').textContent = String(paid.filter((t) => t.type === 'session').length);
+    } catch (_) {}
   }
 
   async function refreshDevicesAndPrinters() {
@@ -333,6 +423,8 @@
       const srv = await window.lumibooth.getServerInfo();
       renderTunnelStatusChip(srv.tunnel);
     } catch (_) {}
+    renderHomeToday();
+    renderHomeChecks();
   }
 
   function renderTunnelStatusChip(info) {
@@ -865,7 +957,10 @@
       const extraNote = document.createElement('span');
       extraNote.textContent = `Termasuk ${pricing.includedPrints} cetak ${pricing.printSize}. Cetak tambahan ${formatRupiah(pricing.extraPrintPrice)}/lbr`;
 
-      card.appendChild(canvas);
+      const print = document.createElement('div');
+      print.className = 'tpl-print';
+      print.appendChild(canvas);
+      card.appendChild(print);
       card.appendChild(title);
       card.appendChild(sub);
       card.appendChild(extraNote);
@@ -2390,6 +2485,9 @@
     $('set-gw-midtrans-key').value = gw.midtransServerKey || '';
     $('set-gw-xendit-key').value = gw.xenditSecretKey || '';
     $('set-gw-xendit-token').value = gw.xenditWebhookToken || '';
+    $('set-brand-name').value = s.brandName || 'Athelier Booth';
+    $('set-brand-sub').value = s.brandSubtitle || '';
+    $('set-brand-logo-preview').src = s.brandLogoDataUrl || DEFAULT_LOGO;
     const gd = s.googleDrive || {};
     $('set-drive-enabled').checked = gd.enabled !== false;
     $('set-drive-client-id').value = gd.clientId || '';
@@ -2471,6 +2569,8 @@
       customPublicBaseUrl: $('set-custom-public-url').value.trim(),
       preferredLanIp: $('set-lan-ip').value,
       outputDir: $('set-output-dir').value,
+      brandName: $('set-brand-name').value.trim() || 'Athelier Booth',
+      brandSubtitle: $('set-brand-sub').value.trim(),
       googleDrive: {
         enabled: $('set-drive-enabled').checked,
         clientId: $('set-drive-client-id').value.trim(),
@@ -2487,6 +2587,7 @@
     };
 
     state.settings = await window.lumibooth.saveSettings(patch);
+    applyBrandUI();
     await refreshWelcomeSummary();
     $('modal-settings').classList.add('hidden');
   }
@@ -2907,6 +3008,18 @@
     $('btn-refresh-cameras').addEventListener('click', openHardwareSettingsModal);
     $('set-gw-provider').addEventListener('change', syncGatewayFieldVisibility);
     $('btn-drive-connect').addEventListener('click', connectGoogleDrive);
+    $('btn-brand-logo').addEventListener('click', async () => {
+      const picked = await window.lumibooth.chooseImageFile('Pilih logo (PNG persegi, latar transparan)');
+      if (!picked) return;
+      state.settings = await window.lumibooth.saveSettings({ brandLogoDataUrl: picked.dataUrl });
+      $('set-brand-logo-preview').src = picked.dataUrl;
+      applyBrandUI();
+    });
+    $('btn-brand-logo-reset').addEventListener('click', async () => {
+      state.settings = await window.lumibooth.saveSettings({ brandLogoDataUrl: '' });
+      $('set-brand-logo-preview').src = DEFAULT_LOGO;
+      applyBrandUI();
+    });
     $('btn-events-report').addEventListener('click', openSalesReport);
     $('btn-close-report').addEventListener('click', () => $('modal-report').classList.add('hidden'));
     $('btn-report-csv').addEventListener('click', exportReportCsv);
