@@ -92,6 +92,7 @@ window.BoothRenderer = (() => {
       slotOffsets = [],
       scale = 1,
       showPlaceholderGuides = false,
+      stickers = [],
     } = options;
 
     if (!template) return;
@@ -160,6 +161,23 @@ window.BoothRenderer = (() => {
 
     if (bgImg && template.backgroundAbovePhotos) {
       ctx.drawImage(bgImg, 0, 0, cw, ch);
+    }
+
+    // Stiker: koordinat dalam piksel kanvas template (x,y = titik tengah, size = lebar)
+    if (Array.isArray(stickers) && stickers.length) {
+      const imgs = await Promise.all(stickers.map((s) => loadImage(s.src)));
+      stickers.forEach((s, i) => {
+        const img = imgs[i];
+        if (!img) return;
+        const w = (Number(s.size) || 200) * scale;
+        const h = w * ((img.naturalHeight || img.height || 1) / (img.naturalWidth || img.width || 1));
+        ctx.save();
+        ctx.translate((Number(s.x) || 0) * scale, (Number(s.y) || 0) * scale);
+        ctx.rotate(((Number(s.rotation) || 0) * Math.PI) / 180);
+        if (s.flip) ctx.scale(-1, 1);
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+        ctx.restore();
+      });
     }
   }
 

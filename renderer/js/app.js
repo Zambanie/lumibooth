@@ -41,6 +41,7 @@
       slotPhotos: [],
       slotBursts: [],
       slotOffsets: [],
+      stickers: [],
       includeLivePhoto: true,
       includeSlideshowGif: true,
       resultPngDataUrl: null,
@@ -123,7 +124,10 @@
     } else {
       stopCamera();
     }
-    if (name === 'edit') renderEditStage();
+    if (name === 'edit') {
+      buildStickerPicker();
+      renderEditStage();
+    }
     if (name === 'result') startAutoIdleTimer();
     else stopAutoIdleTimer();
   }
@@ -455,6 +459,8 @@
     $('cfg-accent').value = ev.accentColor || '#d4a85f';
     $('cfg-accent-hex').textContent = ev.accentColor || '#d4a85f';
     $('cfg-description').value = ev.description || '';
+
+    renderCfgStickerList();
 
     const hasCover = Boolean(ev.coverImageDataUrl);
     $('cfg-cover-preview-box').classList.toggle('hidden', !hasCover);
@@ -1386,6 +1392,7 @@
   // 8. Preview & Adjustment Screen
   // =========================================================
   function buildEditControls() {
+    buildStickerPicker();
     const filterGrid = $('edit-filter-grid');
     filterGrid.innerHTML = '';
     FILTERS.forEach((f) => {
@@ -1460,6 +1467,164 @@
     });
 
     renderSlotDndLayer();
+    renderStickerLayer();
+  }
+
+  // =========================================================
+  // Stiker (layar preview pelanggan)
+  // =========================================================
+  let selectedStickerUid = null;
+
+  function getAvailableStickers() {
+    const custom = (state.activeEvent?.stickers || []).map((s) => ({ ...s, custom: true }));
+    return [...custom, ...window.BoothStickers.BUILTIN];
+  }
+
+  function renderCfgStickerList() {
+    const list = $('cfg-sticker-list');
+    list.innerHTML = '';
+    (state.editingEvent?.stickers || []).forEach((s) => {
+      const item = document.createElement('div');
+      item.className = 'cfg-sticker-item';
+      item.innerHTML = `<img alt="" /><button type="button" title="Hapus">×</button>`;
+      item.querySelector('img').src = s.src;
+      item.querySelector('button').addEventListener('click', () => {
+        state.editingEvent.stickers = state.editingEvent.stickers.filter((x) => x.id !== s.id);
+        renderCfgStickerList();
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function buildStickerPicker() {
+    const picker = $('sticker-picker');
+    picker.innerHTML = '';
+    getAvailableStickers().forEach((s) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sticker-pick';
+      btn.title = s.name || 'Stiker';
+      btn.innerHTML = '<img alt="" draggable="false" />';
+      btn.querySelector('img').src = s.src;
+      btn.addEventListener('click', () => addSticker(s));
+      picker.appendChild(btn);
+    });
+  }
+
+  function addSticker(def) {
+    const tpl = state.session.template;
+    if (!tpl) return;
+    const n = state.session.stickers.length;
+    const sticker = {
+      uid: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      src: def.src,
+      x: tpl.canvasWidth / 2 + ((n % 4) - 1.5) * tpl.canvasWidth * 0.06,
+      y: tpl.canvasHeight / 2 + ((n % 4) - 1.5) * tpl.canvasHeight * 0.04,
+      size: Math.round(Math.min(tpl.canvasWidth, tpl.canvasHeight) * 0.22),
+      rotation: 0,
+    };
+    state.session.stickers.push(sticker);
+    selectedStickerUid = sticker.uid;
+    renderStickerLayer();
+  }
+
+  function deleteSelectedSticker() {
+    if (!selectedStickerUid) return;
+    state.session.stickers = state.session.stickers.filter((s) => s.uid !== selectedStickerUid);
+    selectedStickerUid = null;
+    renderStickerLayer();
+  }
+
+  function renderStickerLayer() {
+    const layer = $('sticker-layer');
+    const tpl = state.session.template;
+    if (!layer || !tpl) return;
+    layer.innerHTML = '';
+    const cw = tpl.canvasWidth;
+    const ch = tpl.canvasHeight;
+
+    state.session.stickers.forEach((s) => {
+      const el = document.createElement('div');
+      el.className = `sticker-item ${s.uid === selectedStickerUid ? 'selected' : ''}`;
+      el.innerHTML = `
+        <img alt="" draggable="false" />
+        <span class="stk-handle stk-rotate" data-act="rotate"></span>
+        <span class="stk-handle stk-resize" data-act="resize"></span>
+        <button type="button" class="stk-delete" data-act="delete" title="Hapus stiker">×</button>`;
+      el.querySelector('img').src = s.src;
+
+      const place = () => {
+        el.style.left = `${(s.x / cw) * 100}%`;
+        el.style.top = `${(s.y / ch) * 100}%`;
+        el.style.width = `${(s.size / cw) * 100}%`;
+        el.style.transform = `translate(-50%, -50%) rotate(${s.rotation || 0}deg)`;
+      };
+      place();
+
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const act = e.target.dataset.act || 'move';
+        if (act === 'delete') {
+          selectedStickerUid = s.uid;
+          deleteSelectedSticker();
+          return;
+        }
+        if (selectedStickerUid !== s.uid) {
+          selectedStickerUid = s.uid;
+          layer.querySelectorAll('.sticker-item').forEach((n) => n.classList.remove('selected'));
+          el.classList.add('selected');
+        }
+
+        const rect = layer.getBoundingClientRect();
+        const pxPerUnit = rect.width / cw; // px layar per px template (horizontal)
+        const pyPerUnit = rect.height / ch; // (vertikal)
+        const centerX = rect.left + s.x * pxPerUnit;
+        const centerY = rect.top + s.y * pyPerUnit;
+        const start = { x: e.clientX, y: e.clientY, sx: s.x, sy: s.y, size: s.size, rot: s.rotation || 0 };
+        const startDist = Math.hypot(e.clientX - centerX, e.clientY - centerY) || 1;
+        const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX);
+        let raf = false;
+        let last = null;
+
+        const apply = () => {
+          raf = false;
+          if (!last) return;
+          if (act === 'move') {
+            s.x = Math.max(0, Math.min(cw, start.sx + (last.x - start.x) / pxPerUnit));
+            s.y = Math.max(0, Math.min(ch, start.sy + (last.y - start.y) / pyPerUnit));
+          } else if (act === 'resize') {
+            const dist = Math.hypot(last.x - centerX, last.y - centerY);
+            s.size = Math.max(cw * 0.05, Math.min(cw * 1.5, start.size * (dist / startDist)));
+          } else if (act === 'rotate') {
+            const ang = Math.atan2(last.y - centerY, last.x - centerX);
+            let deg = start.rot + ((ang - startAngle) * 180) / Math.PI;
+            if (Math.abs(deg % 90) < 4) deg = Math.round(deg / 90) * 90; // snap ke kelipatan 90°
+            s.rotation = Math.round(deg * 10) / 10;
+          }
+          place();
+        };
+
+        const onMove = (ev) => {
+          last = { x: ev.clientX, y: ev.clientY };
+          if (!raf) {
+            raf = true;
+            requestAnimationFrame(apply);
+          }
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          apply();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+
+      layer.appendChild(el);
+    });
   }
 
   function renderSlotDndLayer() {
@@ -1576,6 +1741,7 @@
         slotDataUrls: state.session.slotPhotos,
         slotOffsets: state.session.slotOffsets,
         slotBursts: state.session.slotBursts,
+        stickers: state.session.stickers,
         accentColor: state.activeEvent?.accentColor || '#d4a85f',
         eventTitle: state.activeEvent?.name || '',
       };
@@ -2066,6 +2232,36 @@
     });
     $('cfg-pay-enabled').addEventListener('change', (e) => {
       $('cfg-qris-state-label').textContent = e.target.checked ? 'ON' : 'OFF';
+    });
+
+    // Klik area kosong di preview = batal pilih stiker; Delete/Backspace = hapus stiker terpilih
+    $('edit-stage-wrap').addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.sticker-item')) return;
+      if (selectedStickerUid) {
+        selectedStickerUid = null;
+        $('sticker-layer').querySelectorAll('.sticker-item').forEach((n) => n.classList.remove('selected'));
+      }
+    }, true);
+    window.addEventListener('keydown', (e) => {
+      if (state.currentScreen !== 'edit' || !selectedStickerUid) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        deleteSelectedSticker();
+      }
+    });
+
+    $('btn-cfg-add-sticker').addEventListener('click', async () => {
+      const picked = await window.lumibooth.chooseImageFile('Pilih Stiker (PNG transparan)');
+      if (!picked || !state.editingEvent) return;
+      state.editingEvent.stickers = state.editingEvent.stickers || [];
+      state.editingEvent.stickers.push({
+        id: `stk-${Date.now().toString(36)}`,
+        name: picked.name || 'Stiker',
+        src: picked.dataUrl,
+      });
+      renderCfgStickerList();
     });
 
     $('btn-cfg-upload-cover').addEventListener('click', async () => {

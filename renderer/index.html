@@ -176,6 +176,14 @@
             <div id="cfg-cover-preview-box" class="cover-preview-box hidden">
               <img id="cfg-cover-preview-img" alt="Event Cover Preview" />
             </div>
+            <div class="field-group">
+              <label>Stiker Kustom Event (PNG transparan, opsional)</label>
+              <p class="muted-note">Muncul di layar preview pelanggan bersama stiker bawaan. Cocok untuk logo acara, nama pengantin, atau tagar.</p>
+              <div class="inline-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-cfg-add-sticker">+ Tambah Stiker</button>
+              </div>
+              <div class="cfg-sticker-list" id="cfg-sticker-list"></div>
+            </div>
           </div>
 
           <!-- TAB 2: SESSION SETTINGS -->
@@ -727,6 +735,7 @@
           <div class="edit-stage-box" id="edit-stage-wrap">
             <canvas id="edit-canvas"></canvas>
             <div id="slot-dnd-layer" class="slot-dnd-layer"></div>
+            <div id="sticker-layer" class="sticker-layer"></div>
           </div>
           <p class="edit-tip">Drag foto ke slot lain untuk tukar posisi · Drag dalam slot untuk geser crop (mode Cover)</p>
         </div>
@@ -735,6 +744,12 @@
           <div class="tool-section">
             <span class="tool-section-title">Filter Warna</span>
             <div class="tone-grid" id="edit-filter-grid"></div>
+          </div>
+
+          <div class="tool-section">
+            <span class="tool-section-title">Stiker</span>
+            <div class="sticker-picker" id="sticker-picker"></div>
+            <p class="sticker-hint">Klik stiker untuk menambah. Seret untuk geser, tarik titik sudut untuk ubah ukuran, titik atas untuk memutar.</p>
           </div>
 
           <div class="tool-section">
@@ -1166,6 +1181,7 @@
   <script src="js/audio.js"></script>
   <script src="js/frames.js"></script>
   <script src="js/renderEngine.js"></script>
+  <script src="js/stickers.js"></script>
   <script src="js/designer.js"></script>
   <script src="js/app.js"></script>
 </body>
