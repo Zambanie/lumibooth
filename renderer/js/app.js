@@ -1887,6 +1887,11 @@
     $('set-gw-midtrans-key').value = gw.midtransServerKey || '';
     $('set-gw-xendit-key').value = gw.xenditSecretKey || '';
     $('set-gw-xendit-token').value = gw.xenditWebhookToken || '';
+    const gd = s.googleDrive || {};
+    $('set-drive-enabled').checked = gd.enabled !== false;
+    $('set-drive-client-id').value = gd.clientId || '';
+    $('set-drive-client-secret').value = gd.clientSecret || '';
+    renderDriveStatus(await window.lumibooth.getDriveStatus());
     try {
       const info = await window.lumibooth.getDanaWebhookInfo();
       $('set-dana-webhook-url').value = info.url;
@@ -1895,6 +1900,41 @@
     syncGatewayFieldVisibility();
 
     $('modal-settings').classList.remove('hidden');
+  }
+
+  function renderDriveStatus(st) {
+    if (!st) return;
+    const el = $('set-drive-status');
+    let txt;
+    if (st.connected) {
+      txt = `Status: Terhubung${st.email ? ` sebagai ${st.email}` : ''}`;
+      if (st.pending) txt += ` · ${st.pending} sesi menunggu upload`;
+    } else if (st.configured) {
+      txt = 'Status: Belum terhubung. Tekan "Hubungkan Google Drive" lalu login di browser.';
+    } else {
+      txt = 'Status: Isi Client ID & Client Secret dari Google Cloud Console terlebih dahulu.';
+    }
+    if (st.lastError) txt += ` · Error terakhir: ${st.lastError}`;
+    el.textContent = txt;
+    $('btn-drive-disconnect').classList.toggle('hidden', !st.connected);
+    $('btn-drive-connect').textContent = st.connected ? 'Hubungkan Ulang' : 'Hubungkan Google Drive';
+  }
+
+  async function connectGoogleDrive() {
+    const btn = $('btn-drive-connect');
+    state.settings = await window.lumibooth.saveSettings({
+      googleDrive: {
+        enabled: $('set-drive-enabled').checked,
+        clientId: $('set-drive-client-id').value.trim(),
+        clientSecret: $('set-drive-client-secret').value.trim(),
+      },
+    });
+    btn.disabled = true;
+    $('set-drive-status').textContent = 'Status: Menunggu login Google di browser...';
+    const res = await window.lumibooth.connectDrive();
+    btn.disabled = false;
+    if (!res.ok) alert(`Gagal menghubungkan Google Drive: ${res.error}`);
+    renderDriveStatus(res.ok ? res.status : await window.lumibooth.getDriveStatus());
   }
 
   function syncGatewayFieldVisibility() {
@@ -1917,6 +1957,11 @@
       customPublicBaseUrl: $('set-custom-public-url').value.trim(),
       preferredLanIp: $('set-lan-ip').value,
       outputDir: $('set-output-dir').value,
+      googleDrive: {
+        enabled: $('set-drive-enabled').checked,
+        clientId: $('set-drive-client-id').value.trim(),
+        clientSecret: $('set-drive-client-secret').value.trim(),
+      },
       paymentGateway: {
         provider: $('set-gw-provider').value,
         isProduction: $('set-gw-prod').checked,
@@ -2304,6 +2349,14 @@
     $('btn-save-settings').addEventListener('click', saveHardwareSettings);
     $('btn-refresh-cameras').addEventListener('click', openHardwareSettingsModal);
     $('set-gw-provider').addEventListener('change', syncGatewayFieldVisibility);
+    $('btn-drive-connect').addEventListener('click', connectGoogleDrive);
+    $('btn-drive-disconnect').addEventListener('click', async () => {
+      if (!confirm('Putuskan Google Drive? Sesi baru akan memakai link lokal.')) return;
+      renderDriveStatus(await window.lumibooth.disconnectDrive());
+    });
+    window.lumibooth.onDriveStatus((st) => {
+      if (!$('modal-settings').classList.contains('hidden')) renderDriveStatus(st);
+    });
     document.querySelectorAll('[data-copy-target]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const val = $(btn.dataset.copyTarget).value;

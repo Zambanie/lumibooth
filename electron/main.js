@@ -7,6 +7,7 @@ const { createShareServer } = require('./server');
 const { createTunnelManager } = require('./tunnel');
 const { createPaymentService } = require('./payment');
 const { decodeQrisImage } = require('./qris');
+const { createDriveService } = require('./gdrive');
 
 let mainWindow = null;
 let hotWatcher = null;
@@ -173,6 +174,15 @@ function getDefaultSettings() {
       xenditWebhookToken: '',
       danaNotifSecret: '',
     },
+    googleDrive: {
+      enabled: true,
+      clientId: '',
+      clientSecret: '',
+      refreshToken: '',
+      email: '',
+      rootFolderId: '',
+      lastError: '',
+    },
   };
 }
 
@@ -185,6 +195,7 @@ function loadSettings() {
       const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
       settings = { ...getDefaultSettings(), ...parsed };
       settings.paymentGateway = { ...getDefaultSettings().paymentGateway, ...(parsed.paymentGateway || {}) };
+      settings.googleDrive = { ...getDefaultSettings().googleDrive, ...(parsed.googleDrive || {}) };
     } catch (_) {
       settings = getDefaultSettings();
     }
@@ -218,6 +229,19 @@ const tunnelManager = createTunnelManager({
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('tunnel:status', info);
     }
+  },
+});
+
+const driveService = createDriveService({
+  getConfig: () => settings.googleDrive || {},
+  saveConfig: (patch) => {
+    settings.googleDrive = { ...(settings.googleDrive || {}), ...patch };
+    persistSettings();
+  },
+  queueFile: path.join(app.getPath('userData'), 'drive-queue.json'),
+  openExternal: (url) => shell.openExternal(url),
+  onStatus: (status) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('drive:status', status);
   },
 });
 
@@ -381,6 +405,7 @@ function buildPrintHtml({ imageDataUrl, paperSize }) {
 
 app.whenReady().then(async () => {
   loadSettings();
+  setTimeout(() => driveService.kick(), 5000);
   const started = await shareServer.start(settings.serverPort);
   tunnelManager.start({
     port: started.port,
@@ -481,6 +506,19 @@ ipcMain.handle('settings:save', (_event, patch) => {
   settings = { ...settings, ...patch };
   // Secret webhook tidak pernah ditimpa dari UI
   settings.paymentGateway = { ...prevGw, ...(patch.paymentGateway || {}), danaNotifSecret: prevGw.danaNotifSecret };
+  // Token Google hanya diubah lewat drive:connect / drive:disconnect, bukan dari form
+  const prevDrive = settings.googleDrive || getDefaultSettings().googleDrive;
+  const pd = patch.googleDrive || {};
+  const credsChanged =
+    (pd.clientId !== undefined && pd.clientId !== prevDrive.clientId) ||
+    (pd.clientSecret !== undefined && pd.clientSecret !== prevDrive.clientSecret);
+  settings.googleDrive = {
+    ...prevDrive,
+    enabled: pd.enabled !== undefined ? Boolean(pd.enabled) : prevDrive.enabled,
+    clientId: pd.clientId !== undefined ? pd.clientId : prevDrive.clientId,
+    clientSecret: pd.clientSecret !== undefined ? pd.clientSecret : prevDrive.clientSecret,
+    ...(credsChanged ? { refreshToken: '', email: '', rootFolderId: '' } : {}),
+  };
   if (settings.outputDir) {
     fs.mkdirSync(settings.outputDir, { recursive: true });
   }
@@ -503,6 +541,19 @@ ipcMain.handle('settings:save', (_event, patch) => {
     mainWindow.setTitle(`${settings.brandName} — Photobooth Studio`);
   }
   return settings;
+});
+
+ipcMain.handle('drive:status', () => driveService.getStatus());
+ipcMain.handle('drive:connect', async () => {
+  try {
+    return { ok: true, status: await driveService.connect() };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle('drive:disconnect', () => {
+  driveService.disconnect();
+  return driveService.getStatus();
 });
 
 ipcMain.handle('qris:decode', (_event, dataUrl) => {
@@ -626,14 +677,24 @@ ipcMain.handle('session:save', async (_event, payload) => {
   };
   fs.writeFileSync(path.join(sessionDir, 'meta.json'), JSON.stringify(meta, null, 2), 'utf-8');
 
-  const shareUrl = `${getShareBaseUrl()}/share/${encodeURIComponent(sessionId)}`;
+  // Link Google Drive (folder per sesi, "siapa saja yang punya link"); fallback ke link lokal/tunnel
+  let driveUrl = null;
+  if (settings.googleDrive?.enabled !== false && driveService.isConnected()) {
+    const files = fs
+      .readdirSync(sessionDir)
+      .filter((f) => /\.(png|gif|jpe?g|mp4)$/i.test(f))
+      .sort((a, b) => (a === 'strip.png' ? -1 : b === 'strip.png' ? 1 : a.localeCompare(b)));
+    driveUrl = await driveService.prepareSession({ sessionId, sessionDir, files });
+  }
+
+  const shareUrl = driveUrl || `${getShareBaseUrl()}/share/${encodeURIComponent(sessionId)}`;
   const qrDataUrl = await QRCode.toDataURL(shareUrl, {
     margin: 2,
     width: 360,
     color: { dark: '#18181B', light: '#FFFFFF' },
   });
 
-  return { sessionId, sessionDir, shareUrl, qrDataUrl };
+  return { sessionId, sessionDir, shareUrl, qrDataUrl, isDriveLink: Boolean(driveUrl) };
 });
 
 ipcMain.handle('session:list', () => {
@@ -678,7 +739,11 @@ ipcMain.handle('session:detail', async (_event, sessionId) => {
     ? `data:image/gif;base64,${fs.readFileSync(slidePath).toString('base64')}`
     : null;
 
-  const shareUrl = `${getShareBaseUrl()}/share/${encodeURIComponent(safeId)}`;
+  let driveUrl = null;
+  try {
+    driveUrl = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf-8')).driveUrl || null;
+  } catch (_) {}
+  const shareUrl = driveUrl || `${getShareBaseUrl()}/share/${encodeURIComponent(safeId)}`;
   const qrDataUrl = await QRCode.toDataURL(shareUrl, {
     margin: 2,
     width: 360,

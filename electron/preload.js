@@ -22,6 +22,14 @@ contextBridge.exposeInMainWorld('lumibooth', {
   chooseImageFile: (title) => ipcRenderer.invoke('dialog:choose-image', title),
   decodeQris: (dataUrl) => ipcRenderer.invoke('qris:decode', dataUrl),
   getDanaWebhookInfo: () => ipcRenderer.invoke('payment:dana-webhook-info'),
+  getDriveStatus: () => ipcRenderer.invoke('drive:status'),
+  connectDrive: () => ipcRenderer.invoke('drive:connect'),
+  disconnectDrive: () => ipcRenderer.invoke('drive:disconnect'),
+  onDriveStatus: (callback) => {
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on('drive:status', listener);
+    return () => ipcRenderer.removeListener('drive:status', listener);
+  },
   openOutputFolder: () => ipcRenderer.invoke('shell:open-output'),
   openExternalUrl: (url) => ipcRenderer.invoke('shell:open-external', url),
   getServerInfo: () => ipcRenderer.invoke('server:info'),

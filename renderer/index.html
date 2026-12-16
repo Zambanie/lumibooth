@@ -1057,6 +1057,30 @@
         </div>
 
         <div class="settings-group">
+          <h3>Google Drive (Link Foto untuk WhatsApp &amp; QR)</h3>
+          <p class="muted-note">Hasil tiap sesi di-upload ke folder "LumiBooth" di Google Drive admin, lalu link folder (siapa saja yang punya link) dikirim ke WhatsApp &amp; QR. Jika offline, upload diantrekan dan dicoba ulang otomatis; link sementara memakai link lokal.</p>
+          <label class="check-inline">
+            <input type="checkbox" id="set-drive-enabled" />
+            <span>Gunakan link Google Drive</span>
+          </label>
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="set-drive-client-id">OAuth Client ID (Desktop app)</label>
+              <input type="text" id="set-drive-client-id" class="input-dark" placeholder="xxxx.apps.googleusercontent.com" />
+            </div>
+            <div class="field-group">
+              <label for="set-drive-client-secret">OAuth Client Secret</label>
+              <input type="password" id="set-drive-client-secret" class="input-dark" placeholder="GOCSPX-..." />
+            </div>
+          </div>
+          <div class="inline-row">
+            <button type="button" class="btn btn-accent btn-sm" id="btn-drive-connect">Hubungkan Google Drive</button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-drive-disconnect">Putuskan</button>
+          </div>
+          <p class="muted-note" id="set-drive-status">Status: memeriksa...</p>
+        </div>
+
+        <div class="settings-group">
           <h3>Provider Dynamic QRIS (Payment Gateway)</h3>
           <div class="form-grid-2">
             <div class="field-group">
