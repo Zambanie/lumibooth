@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atelier Booth Pro — Studio Photobooth Suite</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+
+  <!-- Secret Admin Hold Corner (2s hold in Customer Mode) -->
+  <div id="secret-admin-corner" class="secret-corner" title="Tahan 2 detik untuk kembali ke Admin Dashboard"></div>
+
+  <!-- Global Session Timer (visible during active customer session) -->
+  <div id="session-timer-badge" class="session-timer hidden">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <span id="session-timer-text">05:00</span>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. WELCOME SCREEN                                         -->
+  <!-- ========================================================= -->
+  <section id="screen-welcome" class="screen active">
+    <div class="studio-shell welcome-shell">
+      <header class="studio-topbar">
+        <div class="brand-lockup">
+          <div class="brand-emblem">A</div>
+          <div>
+            <div class="brand-title" id="ui-brand-name">ATELIER BOOTH PRO</div>
+            <div class="brand-sub" id="ui-brand-sub">COMMERCIAL EVENT PHOTOBOOTH SUITE</div>
+          </div>
+        </div>
+        <div class="topbar-status-group">
+          <span class="status-pill" id="chip-camera">Kamera: Memeriksa...</span>
+          <span class="status-pill" id="chip-network">QR Publik: Memeriksa...</span>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-welcome-gallery">Galeri Hasil</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-welcome-hardware">Hardware Setup</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-fullscreen">Layar Penuh</button>
+        </div>
+      </header>
+
+      <div class="welcome-hero">
+        <div class="welcome-copy">
+          <span class="eyebrow">EVENT WORKFLOW &amp; VISUAL TEMPLATE STUDIO</span>
+          <h1>Kelola Event, Rancang Template Sendiri, &amp; Jalankan Photobooth Profesional.</h1>
+          <p>
+            Buat event terpisah untuk setiap acara, atur harga paket &amp; QRIS pembayaran, desain tata letak foto secara visual seperti DSLRBooth, lalu jalankan sesi foto dengan kamera DSLR maupun webcam.
+          </p>
+          <div class="welcome-cta-bar">
+            <button type="button" class="btn btn-accent btn-xl" id="btn-enter-dashboard">
+              Buka Event Dashboard →
+            </button>
+            <button type="button" class="btn btn-outline btn-xl" id="btn-quick-create-event">
+              + Buat Event Baru
+            </button>
+          </div>
+        </div>
+
+        <div class="welcome-feature-panel">
+          <div class="feature-stat-card">
+            <span class="stat-label">Total Event Tersimpan</span>
+            <strong class="stat-value" id="welcome-event-count">0</strong>
+            <span class="stat-note">Masing-masing dengan pengaturan, QRIS &amp; template tersendiri</span>
+          </div>
+          <div class="feature-checklist">
+            <div class="feat-row"><span class="feat-dot"></span><span>Visual Template Designer (Drag, Resize, Rotate, Layers, Undo/Redo)</span></div>
+            <div class="feat-row"><span class="feat-dot"></span><span>QRIS Paket Awal &amp; Pembayaran Cetak Tambahan dengan Verifikasi</span></div>
+            <div class="feat-row"><span class="feat-dot"></span><span>Live View DSLR / Capture Card, Retake, Live Photo &amp; Slideshow GIF</span></div>
+            <div class="feat-row"><span class="feat-dot"></span><span>QR Download Publik (4G/5G) + Kirim WhatsApp + Cetak Printer</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 2. EVENT MANAGEMENT DASHBOARD                             -->
+  <!-- ========================================================= -->
+  <section id="screen-events" class="screen">
+    <div class="studio-shell">
+      <header class="studio-topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-events-welcome">← Welcome</button>
+          <div class="topbar-heading">
+            <h2>Event Management Dashboard</h2>
+            <p>Pilih event untuk konfigurasi admin atau langsung jalankan mode pelanggan</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-events-hardware">Hardware Setup</button>
+          <button type="button" class="btn btn-accent" id="btn-create-event">+ Buat Event Baru</button>
+        </div>
+      </header>
+
+      <div class="dashboard-content">
+        <div class="dashboard-toolbar">
+          <input type="text" id="input-search-events" class="input-dark search-box" placeholder="Cari nama event atau lokasi..." />
+          <span class="muted-count" id="events-count-label">0 Event</span>
+        </div>
+        <div class="events-grid" id="events-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 3. EVENT CONFIGURATION WORKSPACE                          -->
+  <!-- ========================================================= -->
+  <section id="screen-event-config" class="screen">
+    <div class="studio-shell">
+      <header class="studio-topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-config-back">← Dashboard</button>
+          <div class="topbar-heading">
+            <h2 id="config-event-heading">Konfigurasi Event</h2>
+            <p id="config-event-sub">Atur detail acara, kamera sesi, harga QRIS, dan template visual</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-outline" id="btn-config-launch-booth">Jalankan Booth (Customer) ↗</button>
+          <button type="button" class="btn btn-accent" id="btn-config-save">Simpan Konfigurasi</button>
+        </div>
+      </header>
+
+      <div class="config-workspace">
+        <aside class="config-nav">
+          <button type="button" class="config-tab active" data-ctab="general">1. Informasi Event</button>
+          <button type="button" class="config-tab" data-ctab="session">2. Pengaturan Sesi Foto</button>
+          <button type="button" class="config-tab" data-ctab="payment">3. Pembayaran QRIS &amp; Harga</button>
+          <button type="button" class="config-tab" data-ctab="templates">4. Manajemen Template</button>
+        </aside>
+
+        <div class="config-main">
+          <!-- TAB 1: GENERAL -->
+          <div class="config-pane active" id="cpane-general">
+            <div class="pane-header">
+              <h3>Informasi &amp; Identitas Event</h3>
+              <p>Detail ini akan ditampilkan pada layar pembuka event untuk tamu.</p>
+            </div>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label for="cfg-name">Nama Event</label>
+                <input type="text" id="cfg-name" class="input-dark" placeholder="Contoh: Resepsi Raka &amp; Nadia" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-subtitle">Subjudul / Tagline</label>
+                <input type="text" id="cfg-subtitle" class="input-dark" placeholder="THE WEDDING CELEBRATION" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-date">Tanggal Event</label>
+                <input type="date" id="cfg-date" class="input-dark" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-venue">Lokasi / Venue</label>
+                <input type="text" id="cfg-venue" class="input-dark" placeholder="Contoh: Grand Ballroom Jakarta" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-accent">Warna Aksen Tema Booth</label>
+                <div class="color-picker-row">
+                  <input type="color" id="cfg-accent" value="#d4a85f" />
+                  <span id="cfg-accent-hex">#d4a85f</span>
+                </div>
+              </div>
+              <div class="field-group">
+                <label>Foto Cover Layar Sambutan (Opsional)</label>
+                <div class="inline-row">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-cfg-upload-cover">Upload Cover</button>
+                  <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cfg-clear-cover">Hapus</button>
+                </div>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="cfg-description">Catatan / Deskripsi Event</label>
+              <textarea id="cfg-description" class="input-dark" rows="3" placeholder="Informasi singkat acara atau pesan sambutan..."></textarea>
+            </div>
+            <div id="cfg-cover-preview-box" class="cover-preview-box hidden">
+              <img id="cfg-cover-preview-img" alt="Event Cover Preview" />
+            </div>
+          </div>
+
+          <!-- TAB 2: SESSION SETTINGS -->
+          <div class="config-pane" id="cpane-session">
+            <div class="pane-header">
+              <h3>Pengaturan Sesi Foto &amp; Cetak</h3>
+              <p>Atur hitungan mundur, batas retake, timer sesi, dan format animasi untuk event ini.</p>
+            </div>
+            <div class="form-grid-3">
+              <div class="field-group">
+                <label for="cfg-countdown">Countdown (detik)</label>
+                <select id="cfg-countdown" class="input-dark">
+                  <option value="3">3 Detik</option>
+                  <option value="5">5 Detik</option>
+                  <option value="8">8 Detik</option>
+                  <option value="10">10 Detik</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="cfg-max-retake">Batas Retake per Foto</label>
+                <select id="cfg-max-retake" class="input-dark">
+                  <option value="3">3 Kali</option>
+                  <option value="5">5 Kali</option>
+                  <option value="1">1 Kali</option>
+                  <option value="0">Tanpa Batas</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="cfg-paper">Ukuran Kertas Default</label>
+                <select id="cfg-paper" class="input-dark">
+                  <option value="4R">4R Photo (4 × 6 inch)</option>
+                  <option value="2R">2R Photo (2.5 × 3.5 inch)</option>
+                  <option value="2x6">Strip Photo (2 × 6 inch)</option>
+                  <option value="58mm">Thermal 58mm</option>
+                  <option value="80mm">Thermal 80mm</option>
+                  <option value="A4">A4</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="cfg-session-timer">Timer Sesi (detik, 0 = mati)</label>
+                <input type="number" id="cfg-session-timer" class="input-dark" min="0" max="900" value="300" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-auto-idle">Auto-Reset Hasil (detik, 0 = mati)</label>
+                <input type="number" id="cfg-auto-idle" class="input-dark" min="0" max="300" value="60" />
+              </div>
+            </div>
+            <div class="checks-grid">
+              <label class="check-card"><input type="checkbox" id="cfg-mirror-preview" /><span>Mirror Live View Kamera</span></label>
+              <label class="check-card"><input type="checkbox" id="cfg-mirror-save" /><span>Mirror Hasil Foto Disimpan</span></label>
+              <label class="check-card"><input type="checkbox" id="cfg-flash" /><span>Efek Flash Layar Saat Jepret</span></label>
+              <label class="check-card"><input type="checkbox" id="cfg-sound" /><span>Suara Beep &amp; Shutter</span></label>
+              <label class="check-card"><input type="checkbox" id="cfg-live-photo" /><span>Generate Live Photo (GIF Motion)</span></label>
+              <label class="check-card"><input type="checkbox" id="cfg-slideshow-gif" /><span>Generate Animasi GIF (Slideshow Pose)</span></label>
+            </div>
+          </div>
+
+          <!-- TAB 3: QRIS & PRICING -->
+          <div class="config-pane" id="cpane-payment">
+            <div class="pane-header">
+              <h3>Pengaturan Pembayaran &amp; Harga Default Event</h3>
+              <p>Atur metode pembayaran event (QRIS ON/OFF) dan harga default yang berlaku jika template tidak memakai harga custom.</p>
+            </div>
+
+            <div class="qris-toggle-card">
+              <div>
+                <strong>Use QRIS (Pembayaran QRIS untuk Event Ini)</strong>
+                <p id="cfg-use-qris-desc">ON: Pelanggan membayar via Dynamic QRIS. OFF: Pelanggan membayar tunai di kasir (layar tetap terkunci hingga kasir konfirmasi).</p>
+              </div>
+              <label class="switch-control">
+                <input type="checkbox" id="cfg-pay-enabled" checked />
+                <span class="switch-label" id="cfg-qris-state-label">ON</span>
+              </label>
+            </div>
+
+            <div class="payment-config-grid">
+              <div class="payment-fields-col">
+                <div class="form-grid-2">
+                  <div class="field-group">
+                    <label for="cfg-session-price">Default Harga Sesi Awal (Rp)</label>
+                    <input type="number" id="cfg-session-price" class="input-dark" min="1000" step="1000" value="20000" />
+                  </div>
+                  <div class="field-group">
+                    <label for="cfg-included-prints">Default Cetak Termasuk Paket</label>
+                    <input type="number" id="cfg-included-prints" class="input-dark" min="0" max="10" value="1" />
+                  </div>
+                  <div class="field-group">
+                    <label for="cfg-default-print-size">Default Ukuran Cetak</label>
+                    <select id="cfg-default-print-size" class="input-dark">
+                      <option value="4R">4R (4 × 6 inch)</option>
+                      <option value="2R">2R (2.5 × 3.5 inch)</option>
+                      <option value="2x6">Strip (2 × 6 inch)</option>
+                      <option value="58mm">Thermal 58mm</option>
+                      <option value="80mm">Thermal 80mm</option>
+                      <option value="A4">A4</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label for="cfg-extra-price">Default Harga Cetak Tambahan / Lbr (Rp)</label>
+                    <input type="number" id="cfg-extra-price" class="input-dark" min="0" step="1000" value="15000" />
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="field-group">
+                    <label for="cfg-pay-pin">PIN Verifikasi Petugas / Kasir (Wajib)</label>
+                    <input type="text" id="cfg-pay-pin" class="input-dark" maxlength="12" value="1234" placeholder="Default: 1234" />
+                  </div>
+                  <div class="field-group">
+                    <label>Cadangan Gambar QRIS Manual (Jika Gateway Belum Aktif)</label>
+                    <div class="inline-row">
+                      <button type="button" class="btn btn-outline btn-sm" id="btn-cfg-upload-qris">Upload Gambar QRIS</button>
+                      <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cfg-clear-qris">Hapus</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="cfg-pay-instructions">Instruksi Pembayaran untuk Pelanggan</label>
+                  <textarea id="cfg-pay-instructions" class="input-dark" rows="2"></textarea>
+                </div>
+                <div class="provider-status-pill" id="cfg-provider-status-pill">
+                  Provider Dynamic QRIS: Memeriksa...
+                </div>
+              </div>
+
+              <div class="qris-preview-panel">
+                <span class="mini-label">QRIS MANUAL CADANGAN</span>
+                <div class="qris-preview-box" id="cfg-qris-preview-box">
+                  <img id="cfg-qris-preview-img" class="hidden" alt="Preview QRIS" />
+                  <span id="cfg-qris-empty" class="muted-empty">Dynamic QRIS dibuat otomatis saat provider dikonfigurasi</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tx-history-section">
+              <div class="tx-head">
+                <div>
+                  <h4>Panel Verifikasi &amp; Riwayat Transaksi Event</h4>
+                  <p class="muted-note">Setujui atau tolak pembayaran QRIS manual maupun tunai kasir dari sini.</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-tx">Refresh Transaksi</button>
+              </div>
+              <div class="tx-list" id="cfg-tx-list"></div>
+            </div>
+          </div>
+
+          <!-- TAB 4: TEMPLATE MANAGEMENT -->
+          <div class="config-pane" id="cpane-templates">
+            <div class="pane-header-row">
+              <div>
+                <h3>Manajemen Template Event</h3>
+                <p>Hanya template yang dibuat di sini yang akan muncul untuk pelanggan pada event ini.</p>
+              </div>
+              <button type="button" class="btn btn-accent" id="btn-new-template">+ Buat Template Baru</button>
+            </div>
+            <div class="admin-templates-grid" id="admin-templates-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 4. VISUAL TEMPLATE DESIGNER (DSLROBOOTH-STYLE EDITOR)     -->
+  <!-- ========================================================= -->
+  <section id="screen-designer" class="screen">
+    <div class="designer-shell">
+      <header class="designer-topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-des-back">← Kembali ke Event</button>
+          <input type="text" id="des-template-name" class="input-dark des-name-input" placeholder="Nama Template..." />
+          <select id="des-canvas-preset" class="input-dark des-preset-select"></select>
+          <div class="des-dim-group">
+            <input type="number" id="des-canvas-w" class="input-dark des-dim-input" min="200" max="4000" />
+            <span>×</span>
+            <input type="number" id="des-canvas-h" class="input-dark des-dim-input" min="200" max="4000" />
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-des-undo" title="Undo">↶ Undo</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-des-redo" title="Redo">↷ Redo</button>
+          <div class="zoom-controls">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-des-zoom-out">−</button>
+            <span id="des-zoom-label">40%</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-des-zoom-in">+</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-des-zoom-fit">Fit</button>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-des-preview">Preview Template</button>
+          <button type="button" class="btn btn-accent" id="btn-des-save">Simpan Template</button>
+        </div>
+      </header>
+
+      <div class="designer-workspace">
+        <!-- Left Tools Dock -->
+        <aside class="designer-tools">
+          <div class="tool-section">
+            <span class="tool-section-title">Desain &amp; Latar</span>
+            <button type="button" class="btn btn-outline full-width" id="btn-des-upload-bg">Upload Background</button>
+            <button type="button" class="btn btn-ghost btn-sm full-width hidden" id="btn-des-clear-bg">Hapus Background</button>
+            <div class="field-group">
+              <label for="des-bg-color">Warna Dasar Canvas</label>
+              <input type="color" id="des-bg-color" value="#ffffff" />
+            </div>
+            <label class="check-inline">
+              <input type="checkbox" id="des-bg-above" />
+              <span>Overlay di Atas Foto (PNG Transparan)</span>
+            </label>
+          </div>
+
+          <div class="tool-section">
+            <span class="tool-section-title">Slot Foto</span>
+            <button type="button" class="btn btn-accent full-width" id="btn-des-add-ph">+ Tambah Kotak Foto</button>
+            <button type="button" class="btn btn-outline btn-sm full-width" id="btn-des-dup-ph">Duplikat Terpilih</button>
+            <button type="button" class="btn btn-danger btn-sm full-width" id="btn-des-del-ph">Hapus Terpilih</button>
+          </div>
+        </aside>
+
+        <!-- Center Interactive Canvas Stage -->
+        <div class="designer-canvas-viewport" id="des-viewport">
+          <div class="designer-artboard" id="des-artboard">
+            <canvas id="des-bg-canvas"></canvas>
+            <div class="designer-overlay" id="des-placeholders-layer"></div>
+          </div>
+        </div>
+
+        <!-- Right Inspector, Pricing & Layers Panel -->
+        <aside class="designer-inspector">
+          <div class="inspector-panel">
+            <span class="tool-section-title">Properti Slot Terpilih</span>
+            <div id="des-prop-empty" class="muted-empty">Klik salah satu kotak foto di canvas untuk mengatur posisi &amp; ukuran.</div>
+            <div id="des-prop-form" class="hidden">
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="prop-x">X (px)</label>
+                  <input type="number" step="any" id="prop-x" class="input-dark" />
+                </div>
+                <div class="field-group">
+                  <label for="prop-y">Y (px)</label>
+                  <input type="number" step="any" id="prop-y" class="input-dark" />
+                </div>
+                <div class="field-group">
+                  <label for="prop-w">Lebar (px)</label>
+                  <input type="number" step="any" id="prop-w" class="input-dark" min="20" />
+                </div>
+                <div class="field-group">
+                  <label for="prop-h">Tinggi (px)</label>
+                  <input type="number" step="any" id="prop-h" class="input-dark" min="20" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="prop-rot-num">Rotasi (°)</label>
+                <div class="inline-row">
+                  <input type="number" step="any" id="prop-rot-num" class="input-dark" min="-180" max="180" style="width:82px;" />
+                  <input type="range" id="prop-rot" min="-180" max="180" step="0.5" value="0" style="flex:1;" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="prop-fit">Photo Fitting Mode</label>
+                <select id="prop-fit" class="input-dark">
+                  <option value="cover">Cover (Penuh Memenuhi Kotak)</option>
+                  <option value="contain">Contain (Utuh Tanpa Terpotong)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="inspector-panel">
+            <span class="tool-section-title">Harga Template Ini</span>
+            <div class="field-group">
+              <label for="des-pricing-mode">Mode Harga</label>
+              <select id="des-pricing-mode" class="input-dark">
+                <option value="default">Option A — Gunakan Harga Default Event</option>
+                <option value="custom">Option B — Harga Custom Template Ini</option>
+              </select>
+            </div>
+            <div id="des-pricing-custom-fields" class="form-grid-2">
+              <div class="field-group">
+                <label for="des-price-session">Harga Sesi (Rp)</label>
+                <input type="number" id="des-price-session" class="input-dark" min="1000" step="1000" />
+              </div>
+              <div class="field-group">
+                <label for="des-price-included">Include Cetak</label>
+                <input type="number" id="des-price-included" class="input-dark" min="0" max="10" />
+              </div>
+              <div class="field-group">
+                <label for="des-price-size">Ukuran Cetak</label>
+                <select id="des-price-size" class="input-dark">
+                  <option value="4R">4R (4×6")</option>
+                  <option value="2R">2R (2.5×3.5")</option>
+                  <option value="2x6">2×6 Strip</option>
+                  <option value="58mm">Thermal 58mm</option>
+                  <option value="80mm">Thermal 80mm</option>
+                  <option value="A4">A4</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="des-price-extra">Extra Cetak (Rp)</label>
+                <input type="number" id="des-price-extra" class="input-dark" min="0" step="1000" />
+              </div>
+            </div>
+          </div>
+
+          <div class="layers-panel">
+            <div class="layers-head">
+              <span class="tool-section-title">Layers</span>
+              <div class="layer-order-btns">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-layer-up" title="Naikkan Layer">↑</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-layer-down" title="Turunkan Layer">↓</button>
+              </div>
+            </div>
+            <div class="layers-list" id="des-layers-list"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 5. CUSTOMER: EVENT WELCOME & TEMPLATE SELECTION           -->
+  <!-- ========================================================= -->
+  <section id="screen-customer-welcome" class="screen">
+    <div class="customer-idle-shell" id="customer-idle-stage">
+      <div class="customer-idle-card">
+        <div id="cust-cover-wrap" class="cust-cover-wrap hidden">
+          <img id="cust-cover-img" alt="Event Cover" />
+        </div>
+        <span class="eyebrow" id="cust-event-sub">WELCOME TO THE EVENT</span>
+        <h1 class="cust-event-title" id="cust-event-name">Event Name</h1>
+        <p class="cust-event-meta" id="cust-event-meta"></p>
+        <div class="cust-package-badge" id="cust-package-summary"></div>
+        <button type="button" class="btn btn-accent btn-xl" id="btn-cust-start">
+          Mulai Sesi Foto →
+        </button>
+      </div>
+      <div class="cust-idle-footer">
+        <span>Tahan pojok kiri atas 2 detik (atau Ctrl+Shift+S) untuk keluar ke Admin Dashboard</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-customer-templates" class="screen">
+    <div class="studio-shell">
+      <header class="studio-topbar">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-cust-tpl-back">← Kembali</button>
+        <div class="topbar-heading center">
+          <h2>Pilih Template Foto</h2>
+          <p id="cust-tpl-event-label">Pilih desain template yang tersedia untuk acara ini</p>
+        </div>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <div class="cust-template-stage">
+        <div class="cust-templates-grid" id="cust-templates-grid"></div>
+        <div id="cust-no-templates" class="empty-state hidden">
+          <h3>Belum Ada Template pada Event Ini</h3>
+          <p>Admin harus membuat minimal satu template di Visual Template Designer sebelum pelanggan dapat berfoto.</p>
+          <button type="button" class="btn btn-outline" id="btn-cust-goto-admin">Kembali ke Admin</button>
+        </div>
+      </div>
+
+      <footer class="studio-footer">
+        <span id="cust-selected-tpl-info">Pilih salah satu template di atas</span>
+        <button type="button" class="btn btn-accent btn-lg" id="btn-cust-tpl-next" disabled>Lanjut →</button>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 6. CUSTOMER: PAYMENT SCREEN (DYNAMIC QRIS OR CASHIER)     -->
+  <!-- ========================================================= -->
+  <section id="screen-payment" class="screen">
+    <div class="studio-shell">
+      <header class="studio-topbar">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-pay-back">← Ganti Template</button>
+        <div class="topbar-heading center">
+          <h2 id="pay-screen-title">Pembayaran Sesi Foto</h2>
+          <p id="pay-screen-sub">Layar terkunci hingga pembayaran terverifikasi</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-open-staff-tx">Panel Verifikasi Petugas</button>
+      </header>
+
+      <div class="payment-stage">
+        <div class="payment-summary-card">
+          <div class="pay-tpl-thumb">
+            <canvas id="pay-tpl-preview-canvas"></canvas>
+          </div>
+          <div class="pay-details">
+            <span class="eyebrow">DETAIL TRANSAKSI</span>
+            <h3 id="pay-event-name">Event</h3>
+            <p id="pay-template-name">Template</p>
+            <div class="pay-ref-row">
+              <span>Ref Transaksi:</span>
+              <code id="pay-tx-ref">TX-...</code>
+            </div>
+            <div class="pay-price-box">
+              <span>Total Pembayaran</span>
+              <strong id="pay-total-amount">Rp20.000</strong>
+              <small id="pay-included-note">Ukuran 4R · Termasuk 1x cetak foto</small>
+            </div>
+            <p class="pay-instructions" id="pay-instructions"></p>
+          </div>
+        </div>
+
+        <!-- QRIS ON Panel -->
+        <div class="payment-qris-card" id="pay-panel-qris">
+          <span class="eyebrow" id="pay-qris-mode-badge">DYNAMIC QRIS</span>
+          <div class="qris-display-frame">
+            <img id="pay-qris-img" class="hidden" alt="QRIS Pembayaran" />
+            <div id="pay-qris-missing" class="muted-empty hidden">
+              Provider Dynamic QRIS belum dikonfigurasi dan gambar QRIS belum diunggah.
+            </div>
+          </div>
+          <p class="muted-note" id="pay-qris-expiry"></p>
+          <div class="pay-status-banner" id="pay-status-banner">
+            Status: PENDING_PAYMENT
+          </div>
+          <button type="button" class="btn btn-outline full-width" id="btn-customer-confirm-qris">
+            Saya Sudah Bayar (Kirim Konfirmasi)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm full-width hidden" id="btn-retry-expired-qris">
+            Buat Transaksi QRIS Baru
+          </button>
+          <button type="button" class="btn btn-accent full-width" id="btn-staff-verify-qris">
+            Verifikasi Petugas / Admin (PIN)
+          </button>
+        </div>
+
+        <!-- QRIS OFF (Cashier) Panel -->
+        <div class="payment-qris-card hidden" id="pay-panel-cash">
+          <span class="eyebrow">PEMBAYARAN DI KASIR</span>
+          <div class="cash-pay-icon-box">
+            <strong>Silakan Bayar di Kasir</strong>
+            <span id="pay-cash-amount-hint">Sebutkan kode transaksi &amp; bayar tunai sebesar Rp20.000</span>
+          </div>
+          <div class="pay-status-banner" id="pay-cash-status-banner">
+            Status: PENDING_PAYMENT — Menunggu Konfirmasi Kasir
+          </div>
+          <button type="button" class="btn btn-accent btn-lg full-width" id="btn-staff-confirm-cash">
+            Konfirmasi Pembayaran Tunai (Khusus Petugas) →
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 7. UPGRADED PHOTO SESSION SCREEN (STUDIO FRAMED)          -->
+  <!-- ========================================================= -->
+  <section id="screen-capture" class="screen screen-studio-capture">
+    <div class="capture-ambient-frame">
+      <header class="capture-header-bar">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-capture-back">← Ganti Template</button>
+        <div class="capture-center-badge">
+          <span class="live-dot"></span>
+          <span id="hud-shot-progress">Foto 1 dari 4</span>
+          <span class="sep-v">|</span>
+          <span id="hud-template-label">Template</span>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-mirror">Mirror: ON</button>
+      </header>
+
+      <div class="capture-body-grid">
+        <!-- Main Illuminated Camera Stage -->
+        <div class="camera-stage-card">
+          <div class="camera-stage-inner">
+            <video id="camera-video" autoplay playsinline muted></video>
+            <img id="hotfolder-preview" class="hidden" alt="DSLR Preview" />
+            <img id="review-still-img" class="hidden" alt="Preview Jepretan" />
+            <div class="crop-guide" id="crop-guide"></div>
+            <div class="studio-corner tl"></div>
+            <div class="studio-corner tr"></div>
+            <div class="studio-corner bl"></div>
+            <div class="studio-corner br"></div>
+
+            <!-- Pose Guidance Overlay -->
+            <div class="pose-guide-card">
+              <span class="pose-tag" id="pose-title">Pose 01 — Klasik</span>
+              <p class="pose-hint" id="pose-hint">Tatap lensa dengan senyum tenang.</p>
+            </div>
+
+            <!-- Countdown Overlay -->
+            <div class="countdown-overlay hidden" id="countdown-overlay">
+              <div class="countdown-circle">
+                <span class="countdown-num" id="countdown-number">3</span>
+              </div>
+              <span class="countdown-sub" id="countdown-label">Bersiap</span>
+            </div>
+
+            <!-- Camera Error Fallback -->
+            <div class="camera-error-box hidden" id="camera-error-box">
+              <p id="camera-error-msg">Kamera / Capture Card belum terdeteksi.</p>
+              <button type="button" class="btn btn-accent btn-sm" id="btn-retry-camera">Hubungkan Ulang</button>
+            </div>
+          </div>
+
+          <!-- Bottom Shutter / Retake Console -->
+          <div class="capture-console">
+            <div id="mode-shutter" class="shutter-dock">
+              <button type="button" class="shutter-ring" id="btn-shoot-trigger" title="Ambil Foto (Spasi)">
+                <span class="shutter-core"></span>
+              </button>
+              <span class="shutter-label" id="shoot-btn-label">Tekan Tombol atau Spasi untuk Jepret</span>
+            </div>
+
+            <div id="mode-retake" class="retake-dock hidden">
+              <div class="retake-info">
+                <strong>Cek Hasil Foto</strong>
+                <span id="info-sisa-retake">Sisa ulangi: 3 kali</span>
+              </div>
+              <button type="button" class="btn btn-danger" id="btn-retake-shot">↺ Ulangi</button>
+              <button type="button" class="btn btn-accent" id="btn-accept-shot">Gunakan &amp; Lanjut →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Illuminated Filmstrip Rail -->
+        <aside class="capture-filmstrip-rail">
+          <div class="filmstrip-head">Daftar Foto</div>
+          <div class="mini-slots-list" id="captured-slots"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 8. PREVIEW & ADJUSTMENT SCREEN                            -->
+  <!-- ========================================================= -->
+  <section id="screen-edit" class="screen">
+    <div class="studio-shell">
+      <header class="studio-topbar">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-edit-back">← Foto Ulang</button>
+        <div class="topbar-heading center">
+          <h2>Preview &amp; Penyesuaian</h2>
+          <p>Seret foto antar slot untuk menukar posisi, atau geser di dalam slot untuk atur crop</p>
+        </div>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <div class="edit-workspace">
+        <div class="edit-stage-panel">
+          <div class="edit-stage-box" id="edit-stage-wrap">
+            <canvas id="edit-canvas"></canvas>
+            <div id="slot-dnd-layer" class="slot-dnd-layer"></div>
+          </div>
+          <p class="edit-tip">Drag foto ke slot lain untuk tukar posisi · Drag dalam slot untuk geser crop (mode Cover)</p>
+        </div>
+
+        <aside class="edit-sidebar">
+          <div class="tool-section">
+            <span class="tool-section-title">Filter Warna</span>
+            <div class="tone-grid" id="edit-filter-grid"></div>
+          </div>
+
+          <div class="tool-section">
+            <span class="tool-section-title">Penyesuaian Cahaya</span>
+            <div class="range-row">
+              <label for="slider-brightness">Kecerahan <span id="val-brightness">100%</span></label>
+              <input type="range" id="slider-brightness" min="80" max="125" value="100" />
+            </div>
+            <div class="range-row">
+              <label for="slider-contrast">Kontras <span id="val-contrast">100%</span></label>
+              <input type="range" id="slider-contrast" min="85" max="125" value="100" />
+            </div>
+          </div>
+
+          <div class="output-options">
+            <label class="check-card"><input type="checkbox" id="chk-live-photo" checked /><span>Live Photo (Strip Bergerak)</span></label>
+            <label class="check-card"><input type="checkbox" id="chk-slideshow-gif" checked /><span>Animasi GIF (Slideshow Pose)</span></label>
+          </div>
+
+          <button type="button" class="btn btn-accent btn-lg full-width" id="btn-export-finish">
+            Simpan &amp; Lihat Hasil Akhir →
+          </button>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 9. FINAL RESULTS & ADDITIONAL PRINT PURCHASE              -->
+  <!-- ========================================================= -->
+  <section id="screen-result" class="screen">
+    <div class="studio-shell">
+      <header class="studio-topbar">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-result-edit">← Kembali Preview</button>
+        <div class="topbar-heading center">
+          <h2>Hasil Akhir &amp; Cetak</h2>
+          <p id="auto-idle-note">Unduh hasil digital atau cetak foto Anda</p>
+        </div>
+        <button type="button" class="btn btn-accent btn-sm" id="btn-new-session">Sesi Tamu Baru</button>
+      </header>
+
+      <div class="result-grid-3" id="result-grid-3">
+        <!-- Column 1: Final Composition PNG -->
+        <div class="showcase-card">
+          <div class="card-label-row">
+            <span class="card-label">Komposisi Foto Final</span>
+            <button type="button" class="link-btn" id="btn-download-png">Simpan PNG</button>
+          </div>
+          <div class="showcase-media-box">
+            <img id="result-preview-png" alt="Hasil Komposisi" />
+          </div>
+        </div>
+
+        <!-- Column 2: Live Photo & Slideshow GIF -->
+        <div class="showcase-anim-col" id="result-anim-col">
+          <div class="showcase-card anim-card" id="card-live-photo">
+            <div class="card-label-row">
+              <span class="card-label">Live Photo</span>
+              <button type="button" class="link-btn" id="btn-download-live">Simpan GIF</button>
+            </div>
+            <div class="showcase-media-box small">
+              <img id="result-preview-live" class="hidden" alt="Live Photo" />
+              <span class="media-loading" id="loading-live">Memproses...</span>
+            </div>
+          </div>
+
+          <div class="showcase-card anim-card" id="card-slideshow-gif">
+            <div class="card-label-row">
+              <span class="card-label">Animasi GIF</span>
+              <button type="button" class="link-btn" id="btn-download-slideshow">Simpan GIF</button>
+            </div>
+            <div class="showcase-media-box small">
+              <img id="result-preview-slideshow" class="hidden" alt="Animasi GIF" />
+              <span class="media-loading" id="loading-slideshow">Memproses...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 3: Included Print + Extra Print Purchase + QR + WA -->
+        <aside class="result-actions-card">
+          <!-- Included Package Print -->
+          <div class="print-block" id="included-print-block">
+            <div class="print-block-head">
+              <span class="card-label">Cetak Paket Awal</span>
+              <span class="included-badge" id="badge-included-left">Sisa: 1 Lembar</span>
+            </div>
+            <button type="button" class="btn btn-accent full-width" id="btn-print-included">
+              🖨 Cetak Foto Paket (Termasuk)
+            </button>
+          </div>
+
+          <!-- Extra Print Purchase -->
+          <div class="extra-print-block">
+            <div class="print-block-head">
+              <span class="card-label">Beli Cetak Tambahan</span>
+              <span class="muted-price" id="label-extra-unit-price">Rp10.000 / lembar</span>
+            </div>
+            <div class="qty-control">
+              <button type="button" class="qty-btn" id="btn-qty-minus">−</button>
+              <span id="label-print-qty">1 Lembar</span>
+              <button type="button" class="qty-btn" id="btn-qty-plus">+</button>
+            </div>
+            <div class="extra-total-row">
+              <span>Total Tambahan:</span>
+              <strong id="label-extra-total">Rp10.000</strong>
+            </div>
+            <button type="button" class="btn btn-outline full-width" id="btn-buy-extra-print">
+              Bayar &amp; Cetak Tambahan
+            </button>
+            <div class="print-meta-row">
+              <select id="select-result-printer" class="input-dark input-xs"></select>
+              <select id="select-result-paper" class="input-dark input-xs">
+                <option value="4R">4R (4×6)</option>
+                <option value="2R">2R (2.5×3.5)</option>
+                <option value="2x6">Strip (2×6)</option>
+                <option value="58mm">58mm</option>
+                <option value="80mm">80mm</option>
+                <option value="A4">A4</option>
+              </select>
+            </div>
+            <p class="print-status" id="print-status"></p>
+          </div>
+
+          <div class="qr-block">
+            <div class="qr-frame">
+              <img id="result-qr-img" alt="QR Code Unduh" />
+            </div>
+            <p class="qr-caption">Scan QR untuk mengunduh foto &amp; GIF ke HP</p>
+            <code class="share-url" id="result-share-url">http://...</code>
+          </div>
+
+          <div class="wa-block">
+            <div class="wa-input-row">
+              <input type="text" id="input-wa-number" class="input-dark" readonly placeholder="Nomor WhatsApp (08xx...)" />
+              <button type="button" class="btn btn-outline btn-sm" id="btn-send-wa">Kirim WA</button>
+            </div>
+          </div>
+
+          <div class="result-footer-btns">
+            <button type="button" class="link-btn" id="btn-open-folder">Buka Folder</button>
+            <button type="button" class="btn btn-ghost full-width" id="btn-finish-session">Selesai &amp; Kembali ke Event</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- MODALS: EXTRA PRINT PAYMENT, TEMPLATE PREVIEW, NUMPAD,    -->
+  <!--         ADMIN PIN, HARDWARE SETUP, GALLERY                -->
+  <!-- ========================================================= -->
+  <div class="modal-backdrop hidden" id="modal-extra-pay">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h2>Pembayaran Cetak Tambahan</h2>
+        <button type="button" class="link-btn" id="btn-close-extra-pay">Batal</button>
+      </div>
+      <div class="modal-body center-body">
+        <p id="extra-pay-summary">2 Lembar Tambahan · Rp20.000</p>
+        <code id="extra-pay-tx-ref">TX-...</code>
+        <div id="extra-qris-box" class="qris-display-frame small-qris">
+          <img id="extra-qris-img" class="hidden" alt="QRIS Extra Print" />
+          <span id="extra-qris-missing" class="muted-empty hidden">Provider Dynamic QRIS belum dikonfigurasi</span>
+        </div>
+        <div id="extra-cash-box" class="cash-pay-icon-box hidden">
+          <strong>Silakan Bayar di Kasir</strong>
+          <span id="extra-cash-hint">Bayar langsung ke petugas sesuai nominal di atas.</span>
+        </div>
+        <div class="pay-status-banner" id="extra-pay-status">Status: PENDING_PAYMENT</div>
+      </div>
+      <div class="modal-foot" style="flex-direction:column;">
+        <button type="button" class="btn btn-outline full-width" id="btn-extra-customer-confirm">
+          Saya Sudah Bayar (Kirim Konfirmasi)
+        </button>
+        <button type="button" class="btn btn-accent full-width" id="btn-confirm-extra-pay">
+          Verifikasi Petugas &amp; Cetak →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAFF / ADMIN TRANSACTION VERIFICATION MODAL -->
+  <div class="modal-backdrop hidden" id="modal-staff-tx">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>Verifikasi Transaksi Petugas / Admin</h2>
+        <button type="button" class="link-btn" id="btn-close-staff-tx">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-note">Setujui atau tolak pembayaran QRIS manual maupun tunai kasir untuk membuka kunci sesi atau cetak tambahan.</p>
+        <div class="tx-list" id="staff-tx-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-tpl-preview">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>Preview Komposisi Template</h2>
+        <button type="button" class="link-btn" id="btn-close-tpl-preview">Tutup</button>
+      </div>
+      <div class="modal-body center-body">
+        <canvas id="tpl-preview-canvas" class="preview-modal-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="numpad-backdrop hidden" id="numpad-backdrop">
+    <div class="numpad-card">
+      <div class="numpad-display" id="numpad-display">08</div>
+      <div class="numpad-grid">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" class="num-del" data-key="DEL">Hapus</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" class="num-ok" data-key="OK">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-pin">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h2 id="pin-modal-title">Verifikasi PIN</h2>
+        <button type="button" class="link-btn" id="btn-close-pin">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="input-pin-verify">Masukkan PIN</label>
+          <input type="password" id="input-pin-verify" class="input-dark" maxlength="12" placeholder="••••" />
+        </div>
+        <p class="error-text hidden" id="pin-error-msg">PIN tidak sesuai.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-accent" id="btn-submit-pin">Verifikasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOBAL HARDWARE & TUNNEL SETUP MODAL -->
+  <div class="modal-backdrop hidden" id="modal-settings">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Hardware, Printer &amp; Network Setup</h2>
+        <button type="button" class="link-btn" id="btn-close-settings">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-group">
+          <h3>Kamera &amp; DSLR</h3>
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="set-camera-mode">Sumber Kamera</label>
+              <select id="set-camera-mode" class="input-dark">
+                <option value="webcam">Webcam / HDMI Capture Card</option>
+                <option value="hotfolder">DSLR Tethering (Hot Folder)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="set-camera-id">Perangkat Kamera</label>
+              <div class="inline-row">
+                <select id="set-camera-id" class="input-dark"></select>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-refresh-cameras">Scan</button>
+              </div>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="set-hotfolder">Folder Tether DSLR (EOS Utility / digiCamControl)</label>
+            <div class="inline-row">
+              <input type="text" id="set-hotfolder" class="input-dark" readonly placeholder="Pilih folder..." />
+              <button type="button" class="btn btn-outline btn-sm" id="btn-pick-hotfolder">Pilih</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3>Printer, QR Publik &amp; Penyimpanan</h3>
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="set-printer">Printer Default</label>
+              <select id="set-printer" class="input-dark"></select>
+            </div>
+            <div class="field-group">
+              <label for="set-admin-pin">PIN Admin Global (Opsional)</label>
+              <input type="text" id="set-admin-pin" class="input-dark" maxlength="10" placeholder="Contoh: 1234" />
+            </div>
+          </div>
+          <label class="check-inline"><input type="checkbox" id="set-silent-print" /><span>Silent Print (Cetak langsung tanpa dialog Windows)</span></label>
+          <label class="check-inline"><input type="checkbox" id="set-public-qr" /><span>QR Publik Otomatis (4G/5G via Cloudflare Tunnel)</span></label>
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="set-cf-token">Cloudflare Tunnel Token (Opsional)</label>
+              <input type="text" id="set-cf-token" class="input-dark" />
+            </div>
+            <div class="field-group">
+              <label for="set-custom-public-url">Domain Custom (Opsional)</label>
+              <input type="text" id="set-custom-public-url" class="input-dark" placeholder="https://booth.domain.com" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="set-lan-ip">IP Wi-Fi Cadangan</label>
+              <select id="set-lan-ip" class="input-dark"></select>
+            </div>
+            <div class="field-group">
+              <label for="set-output-dir">Folder Simpan Hasil</label>
+              <div class="inline-row">
+                <input type="text" id="set-output-dir" class="input-dark" readonly />
+                <button type="button" class="btn btn-outline btn-sm" id="btn-pick-output">Ubah</button>
+              </div>
+            </div>
+          </div>
+          <p class="muted-note" id="set-tunnel-status">Status Tunnel: Memeriksa...</p>
+        </div>
+
+        <div class="settings-group">
+          <h3>Provider Dynamic QRIS (Payment Gateway)</h3>
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="set-gw-provider">Provider Dynamic QRIS</label>
+              <select id="set-gw-provider" class="input-dark">
+                <option value="none">Manual Verification Only (Belum Ada Gateway)</option>
+                <option value="midtrans">Midtrans Core API (Dynamic QRIS)</option>
+                <option value="xendit">Xendit QR Codes API (Dynamic QRIS)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="check-inline" style="margin-top:22px;">
+                <input type="checkbox" id="set-gw-prod" />
+                <span>Mode Production (Non-Sandbox)</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-grid-2" id="gw-midtrans-fields">
+            <div class="field-group">
+              <label for="set-gw-midtrans-key">Midtrans Server Key</label>
+              <input type="password" id="set-gw-midtrans-key" class="input-dark" placeholder="SB-Mid-server-... atau Mid-server-..." />
+            </div>
+          </div>
+          <div class="form-grid-2" id="gw-xendit-fields">
+            <div class="field-group">
+              <label for="set-gw-xendit-key">Xendit Secret API Key</label>
+              <input type="password" id="set-gw-xendit-key" class="input-dark" placeholder="xnd_development_... atau xnd_production_..." />
+            </div>
+            <div class="field-group">
+              <label for="set-gw-xendit-token">Xendit Callback Verification Token</label>
+              <input type="password" id="set-gw-xendit-token" class="input-dark" placeholder="Opsional untuk webhook" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-settings">Batal</button>
+        <button type="button" class="btn btn-accent" id="btn-save-settings">Simpan Pengaturan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GALLERY MODAL -->
+  <div class="modal-backdrop hidden" id="modal-gallery">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>Galeri Hasil Sesi</h2>
+        <button type="button" class="link-btn" id="btn-close-gallery">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <div class="gallery-grid" id="gallery-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/frames.js"></script>
+  <script src="js/renderEngine.js"></script>
+  <script src="js/designer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
