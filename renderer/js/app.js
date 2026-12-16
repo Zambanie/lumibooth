@@ -2354,6 +2354,14 @@
       if (!confirm('Putuskan Google Drive? Sesi baru akan memakai link lokal.')) return;
       renderDriveStatus(await window.lumibooth.disconnectDrive());
     });
+    // Link Drive jadi belakangan (mis. sinyal lambat): perbarui QR di layar hasil bila sesinya sama
+    window.lumibooth.onDriveSessionLink(({ sessionId, url, qrDataUrl }) => {
+      if (state.session.savedSessionId !== sessionId) return;
+      state.session.shareUrl = url;
+      state.session.qrDataUrl = qrDataUrl;
+      $('result-qr-img').src = qrDataUrl;
+      $('result-share-url').textContent = url;
+    });
     window.lumibooth.onDriveStatus((st) => {
       if (!$('modal-settings').classList.contains('hidden')) renderDriveStatus(st);
     });

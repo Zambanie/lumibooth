@@ -13,7 +13,7 @@ const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=mult
 
 const MIME = { '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4' };
 
-function createDriveService({ getConfig, saveConfig, queueFile, openExternal, onStatus }) {
+function createDriveService({ getConfig, saveConfig, queueFile, openExternal, onStatus, onSessionLink }) {
   let accessToken = null;
   let accessExpiry = 0;
   let queue = loadQueue();
@@ -90,6 +90,9 @@ function createDriveService({ getConfig, saveConfig, queueFile, openExternal, on
           accessExpiry = Date.now() + (tok.expires_in - 60) * 1000;
           const about = await api('GET', `${API}/about?fields=user(emailAddress)`);
           saveConfig({ refreshToken: tok.refresh_token, email: about?.user?.emailAddress || '', lastError: '' });
+          try {
+            await ensureRootFolder();
+          } catch (_) {}
           done(true, about?.user?.emailAddress || '');
           finished = true;
           server.close();
@@ -270,6 +273,7 @@ function createDriveService({ getConfig, saveConfig, queueFile, openExternal, on
           item.url = f.url;
           updateMeta(item.sessionDir, { driveFolderId: f.folderId, driveUrl: f.url });
           persistQueue();
+          if (typeof onSessionLink === 'function') onSessionLink({ sessionId: item.sessionId, url: f.url });
         }
         while (item.files.length) {
           const fp = path.join(item.sessionDir, item.files[0]);
@@ -307,11 +311,13 @@ function createDriveService({ getConfig, saveConfig, queueFile, openExternal, on
     try {
       folder = await Promise.race([
         createSessionFolder(sessionId),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout membuat folder Drive')), 20000)),
       ]);
       updateMeta(sessionDir, { driveFolderId: folder.folderId, driveUrl: folder.url, driveStatus: 'uploading' });
     } catch (e) {
       updateMeta(sessionDir, { driveStatus: 'queued' });
+      saveConfig({ lastError: e.message });
+      emit();
     }
     enqueue({ sessionId, sessionDir, folderId: folder?.folderId || null, url: folder?.url || null, files });
     return folder ? folder.url : null;

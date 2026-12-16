@@ -25,6 +25,11 @@ contextBridge.exposeInMainWorld('lumibooth', {
   getDriveStatus: () => ipcRenderer.invoke('drive:status'),
   connectDrive: () => ipcRenderer.invoke('drive:connect'),
   disconnectDrive: () => ipcRenderer.invoke('drive:disconnect'),
+  onDriveSessionLink: (callback) => {
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on('drive:session-link', listener);
+    return () => ipcRenderer.removeListener('drive:session-link', listener);
+  },
   onDriveStatus: (callback) => {
     const listener = (_event, data) => callback(data);
     ipcRenderer.on('drive:status', listener);

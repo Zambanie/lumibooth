@@ -243,6 +243,11 @@ const driveService = createDriveService({
   onStatus: (status) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('drive:status', status);
   },
+  onSessionLink: async ({ sessionId, url }) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const qrDataUrl = await QRCode.toDataURL(url, { margin: 2, width: 360, color: { dark: '#18181B', light: '#FFFFFF' } });
+    mainWindow.webContents.send('drive:session-link', { sessionId, url, qrDataUrl });
+  },
 });
 
 function getShareBaseUrl() {
