@@ -269,10 +269,13 @@ function createPaymentService({ getEventDir, loadEvent, getSettings }) {
   }
 
   const qrisPayloadCache = new Map();
+  // Urutan: QRIS khusus event -> QRIS global (Pengaturan) 
   function resolveEventQrisPayload(ev) {
     if (ev.payment?.qrisPayload) return ev.payment.qrisPayload;
+    const globalGw = getSettings()?.paymentGateway || {};
     const img = ev.payment?.qrisImageDataUrl;
-    if (!img) throw new Error('Gambar QRIS belum di-upload di Pengaturan Event.');
+    if (!img && globalGw.qrisPayload) return globalGw.qrisPayload;
+    if (!img) throw new Error('QRIS belum di-upload. Upload di Pengaturan (QRIS global) atau di Pengaturan Event.');
     const key = crypto.createHash('sha1').update(img).digest('hex');
     if (!qrisPayloadCache.has(key)) qrisPayloadCache.set(key, decodeQrisImage(img).payload);
     return qrisPayloadCache.get(key);
@@ -590,6 +593,23 @@ function createPaymentService({ getEventDir, loadEvent, getSettings }) {
     return list;
   }
 
+  // Semua transaksi dari semua event (untuk laporan penjualan), tanpa data QR yang berat
+  function listAllTransactions() {
+    const out = [];
+    forEachEventTransactions((dir, list) => {
+      let dirty = false;
+      list.forEach((tx) => {
+        const prev = tx.status;
+        expireIfNeeded(tx);
+        if (tx.status !== prev) dirty = true;
+        const { qrDataUrl, qrString, ...lite } = tx;
+        out.push(lite);
+      });
+      if (dirty) writeTransactions(dir, list);
+    });
+    return out;
+  }
+
   function assertSessionUnlocked({ eventId, templateId, transactionId }) {
     const ev = loadEvent(eventId);
     if (!ev) return { allowed: false, reason: 'Event tidak ditemukan' };
@@ -723,6 +743,7 @@ function createPaymentService({ getEventDir, loadEvent, getSettings }) {
     adminApprovePayment,
     adminRejectPayment,
     listEventTransactions,
+    listAllTransactions,
     assertSessionUnlocked,
     authorizeAndConsumePrint,
     handleProviderWebhook,

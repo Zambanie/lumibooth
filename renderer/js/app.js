@@ -57,6 +57,13 @@
     };
   }
 
+  function formatEventDate(iso) {
+    if (!iso) return '';
+    const d = new Date(`${iso}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
   function formatRupiah(num) {
     return `Rp${(Number(num) || 0).toLocaleString('id-ID')}`;
   }
@@ -289,8 +296,8 @@
   }
 
   function applyBrandUI() {
-    $('ui-brand-name').textContent = (state.settings.brandName || 'ATELIER BOOTH PRO').toUpperCase();
-    $('ui-brand-sub').textContent = (state.settings.brandSubtitle || 'COMMERCIAL EVENT PHOTOBOOTH SUITE').toUpperCase();
+    $('ui-brand-name').textContent = state.settings.brandName || 'LumiBooth';
+    $('ui-brand-sub').textContent = state.settings.brandSubtitle || 'Photobooth untuk acara';
   }
 
   async function refreshDevicesAndPrinters() {
@@ -378,20 +385,22 @@
         <div class="event-card-top">
           <div>
             <div class="event-card-title">${escapeHtml(ev.name)}</div>
-            <div class="event-card-meta">${escapeHtml(ev.eventDate || '')}${ev.venue ? ` · ${escapeHtml(ev.venue)}` : ''}</div>
+            <div class="event-card-meta">${escapeHtml([formatEventDate(ev.eventDate), ev.venue].filter(Boolean).join(', '))}</div>
           </div>
-          <span class="event-badge">${useQris ? 'QRIS ON' : 'KASIR (OFF)'} · ${tplCount} Tpl</span>
+          <span class="event-badge ${useQris ? '' : 'is-cash'}">${useQris ? 'QRIS' : 'Bayar di kasir'}</span>
         </div>
         <div class="event-stats-row">
-          <div><span>Default Sesi</span><strong>${formatRupiah(pay.sessionPrice ?? 20000)}</strong></div>
-          <div><span>Include (${escapeHtml(pay.defaultPrintSize || '4R')})</span><strong>${pay.includedPrints ?? 1}x</strong></div>
-          <div><span>Default Extra</span><strong>${formatRupiah(pay.extraPrintPrice ?? 15000)}</strong></div>
+          <div><span>Harga sesi</span><strong>${formatRupiah(pay.sessionPrice ?? 20000)}</strong></div>
+          <div><span>Termasuk cetak</span><strong>${pay.includedPrints ?? 1} lbr ${escapeHtml(pay.defaultPrintSize || '4R')}</strong></div>
+          <div><span>Template</span><strong>${tplCount}</strong></div>
         </div>
         <div class="event-card-actions">
-          <button type="button" class="btn btn-accent btn-sm btn-launch" style="flex:1;">Jalankan Booth</button>
-          <button type="button" class="btn btn-outline btn-sm btn-config">Konfigurasi</button>
-          <button type="button" class="btn btn-ghost btn-sm btn-dup">Duplikat</button>
-          <button type="button" class="btn btn-danger btn-sm btn-del">Hapus</button>
+          <button type="button" class="btn btn-accent btn-sm btn-launch">Jalankan booth</button>
+          <button type="button" class="btn btn-outline btn-sm btn-config">Atur event</button>
+          <span class="event-card-more">
+            <button type="button" class="btn btn-ghost btn-sm btn-dup">Duplikat</button>
+            <button type="button" class="btn btn-ghost btn-sm btn-del">Hapus</button>
+          </span>
         </div>
       `;
 
@@ -455,7 +464,7 @@
     if (!ev) return;
 
     $('config-event-heading').textContent = ev.name || 'Konfigurasi Event';
-    $('config-event-sub').textContent = `${ev.eventDate || ''} ${ev.venue ? `· ${ev.venue}` : ''}`;
+    $('config-event-sub').textContent = [formatEventDate(ev.eventDate), ev.venue].filter(Boolean).join(', ');
 
     $('cfg-name').value = ev.name || '';
     $('cfg-subtitle').value = ev.subtitle || '';
@@ -794,13 +803,13 @@
     state.session = createFreshSession();
 
     const ev = state.activeEvent;
-    $('cust-event-sub').textContent = (ev.subtitle || 'WELCOME').toUpperCase();
+    $('cust-event-sub').textContent = ev.subtitle ? ev.subtitle.charAt(0).toUpperCase() + ev.subtitle.slice(1).toLowerCase() : 'Selamat datang';
     $('cust-event-name').textContent = ev.name || 'Photobooth Event';
-    $('cust-event-meta').textContent = [ev.eventDate, ev.venue, ev.description].filter(Boolean).join(' · ');
+    $('cust-event-meta').textContent = [formatEventDate(ev.eventDate), ev.venue].filter(Boolean).join(', ');
 
     const pay = ev.payment || {};
-    const methodLabel = pay.useQris !== false ? 'Pembayaran QRIS' : 'Bayar di Kasir';
-    $('cust-package-summary').textContent = `Mulai ${formatRupiah(pay.sessionPrice ?? 20000)} · ${methodLabel}`;
+    const methodLabel = pay.useQris !== false ? 'bayar dengan QRIS' : 'bayar di kasir';
+    $('cust-package-summary').textContent = `Mulai ${formatRupiah(pay.sessionPrice ?? 20000)}, ${methodLabel}`;
 
     const hasCover = Boolean(ev.coverImageDataUrl);
     $('cust-cover-wrap').classList.toggle('hidden', !hasCover);
@@ -828,12 +837,12 @@
   function renderCustomerTemplateSelection() {
     const ev = state.activeEvent;
     const templates = ev?.templates || [];
-    $('cust-tpl-event-label').textContent = `Event: ${ev.name} · Pilih desain template`;
+    $('cust-tpl-event-label').textContent = ev.name;
     const grid = $('cust-templates-grid');
     grid.innerHTML = '';
 
     $('btn-cust-tpl-next').disabled = true;
-    $('cust-selected-tpl-info').textContent = 'Pilih salah satu template di atas';
+    $('cust-selected-tpl-info').textContent = 'Ketuk salah satu template untuk memilih.';
 
     if (templates.length === 0) {
       $('cust-no-templates').classList.remove('hidden');
@@ -852,9 +861,9 @@
       const title = document.createElement('strong');
       title.textContent = tpl.name;
       const sub = document.createElement('span');
-      sub.textContent = `${window.BoothRenderer.getShotLayout(tpl).shotCount} Foto · ${pricing.printSize} · ${formatRupiah(pricing.sessionPrice)}`;
+      sub.textContent = `${formatRupiah(pricing.sessionPrice)}, ${window.BoothRenderer.getShotLayout(tpl).shotCount}x jepret`;
       const extraNote = document.createElement('span');
-      extraNote.textContent = `Include ${pricing.includedPrints}x · Extra ${formatRupiah(pricing.extraPrintPrice)}/lbr`;
+      extraNote.textContent = `Termasuk ${pricing.includedPrints} cetak ${pricing.printSize}. Cetak tambahan ${formatRupiah(pricing.extraPrintPrice)}/lbr`;
 
       card.appendChild(canvas);
       card.appendChild(title);
@@ -866,7 +875,7 @@
         grid.querySelectorAll('.cust-tpl-card').forEach((c) =>
           c.classList.toggle('selected', c.dataset.tplId === tpl.id)
         );
-        $('cust-selected-tpl-info').textContent = `${tpl.name} · ${pricing.printSize} · ${formatRupiah(pricing.sessionPrice)} (Termasuk ${pricing.includedPrints}x cetak)`;
+        $('cust-selected-tpl-info').textContent = `${tpl.name}, ${formatRupiah(pricing.sessionPrice)} termasuk ${pricing.includedPrints} cetak ${pricing.printSize}`;
         $('btn-cust-tpl-next').disabled = false;
       });
 
@@ -932,7 +941,7 @@
       $('pay-instructions').textContent = ev.payment?.instructions || 'Scan kode QRIS lalu selesaikan pembayaran.';
       $('pay-qris-mode-badge').textContent =
         tx.provider === 'dana-notif' && tx.isDynamicQris
-          ? 'NOMINAL OTOMATIS · TERVERIFIKASI OTOMATIS'
+          ? 'Nominal sudah terisi, pembayaran dicek otomatis'
           : tx.isDynamicQris
             ? `DYNAMIC QRIS (${tx.provider.toUpperCase()})`
             : 'VERIFIKASI MANUAL (BELUM ADA GATEWAY DYNAMIC QRIS)';
@@ -950,11 +959,11 @@
         : '';
 
       const statusTextMap = {
-        PENDING_PAYMENT: 'Status: PENDING_PAYMENT — Silakan scan & bayar',
-        PENDING_VERIFICATION: 'Status: PENDING_VERIFICATION — Menunggu verifikasi petugas',
-        PAID: 'Status: PAID — Pembayaran Terverifikasi',
-        REJECTED: 'Status: REJECTED — Pembayaran ditolak petugas',
-        EXPIRED: 'Status: EXPIRED — Transaksi kedaluwarsa',
+        PENDING_PAYMENT: 'Menunggu pembayaran. Scan QRIS lalu bayar sesuai nominal.',
+        PENDING_VERIFICATION: 'Konfirmasi terkirim. Tunggu petugas memeriksa pembayaran.',
+        PAID: 'Pembayaran diterima. Sesi foto dibuka.',
+        REJECTED: 'Pembayaran ditolak petugas. Hubungi petugas atau buat transaksi baru.',
+        EXPIRED: 'Waktu bayar habis. Buat transaksi baru untuk mencoba lagi.',
       };
       $('pay-status-banner').textContent = statusTextMap[tx.status] || `Status: ${tx.status}`;
 
@@ -969,8 +978,8 @@
       $('pay-cash-amount-hint').textContent = `Sebutkan kode ${tx.id} dan bayar sebesar ${formatRupiah(tx.amount)}`;
       $('pay-cash-status-banner').textContent =
         tx.status === 'REJECTED'
-          ? 'Status: REJECTED — Pembayaran ditolak petugas'
-          : `Status: ${tx.status} — Menunggu Konfirmasi Kasir`;
+          ? 'Pembayaran ditolak petugas.'
+          : 'Menunggu kasir mengonfirmasi pembayaran.';
     }
   }
 
@@ -1958,7 +1967,7 @@
         : saved.shareUrl;
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Simpan & Lihat Hasil Akhir →';
+      btn.textContent = 'Simpan & Lihat Hasil Akhir';
     }
   }
 
@@ -2158,6 +2167,158 @@
     }
   }
 
+  // =========================================================
+  // Laporan Penjualan (panel admin)
+  // =========================================================
+  const report = { all: [], filtered: [] };
+
+  function localDateKey(d) {
+    const x = new Date(d);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  }
+
+  function setReportRange(range) {
+    const to = new Date();
+    let from = new Date();
+    if (range === 'today') from = new Date();
+    else if (range === 'all') from = new Date(2000, 0, 1);
+    else from.setDate(to.getDate() - (Number(range) - 1));
+    $('report-from').value = range === 'all' ? '' : localDateKey(from);
+    $('report-to').value = localDateKey(to);
+    document.querySelectorAll('#report-range-chips button').forEach((b) => b.classList.toggle('active', b.dataset.range === range));
+    renderReport();
+  }
+
+  async function openSalesReport() {
+    report.all = (await window.lumibooth.listAllPayments()) || [];
+    const evSel = $('report-event');
+    const names = new Map();
+    report.all.forEach((t) => names.set(t.eventId, t.eventName || t.eventId));
+    evSel.innerHTML = '<option value="">Semua event</option>';
+    [...names.entries()].forEach(([id, name]) => {
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = name;
+      evSel.appendChild(o);
+    });
+    $('modal-report').classList.remove('hidden');
+    setReportRange('30');
+  }
+
+  function renderReport() {
+    const from = $('report-from').value;
+    const to = $('report-to').value;
+    const evId = $('report-event').value;
+    const inRange = (t) => {
+      const key = localDateKey(t.verifiedAt || t.createdAt);
+      return (!from || key >= from) && (!to || key <= to) && (!evId || t.eventId === evId);
+    };
+    const rows = report.all.filter(inRange).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const paid = rows.filter((t) => t.status === 'PAID');
+    report.filtered = rows;
+
+    const sum = (list) => list.reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const sessions = paid.filter((t) => t.type === 'session');
+    const extras = paid.filter((t) => t.type === 'extra_print');
+    const extraSheets = extras.reduce((a, t) => a + (Number(t.quantity) || 0), 0);
+    const qris = paid.filter((t) => t.paymentMethod === 'QRIS');
+    const cash = paid.filter((t) => t.paymentMethod !== 'QRIS');
+    const total = sum(paid);
+    const pending = rows.filter((t) => t.status === 'PENDING_PAYMENT' || t.status === 'PENDING_VERIFICATION').length;
+
+    const kpi = (label, value, sub) =>
+      `<div class="report-kpi"><span>${label}</span><strong>${value}</strong>${sub ? `<em>${sub}</em>` : ''}</div>`;
+    $('report-kpis').innerHTML = [
+      kpi('Total pendapatan', formatRupiah(total), `${paid.length} transaksi lunas`),
+      kpi('Sesi foto', String(sessions.length), formatRupiah(sum(sessions))),
+      kpi('Cetak tambahan', `${extraSheets} lbr`, formatRupiah(sum(extras))),
+      kpi('Rata-rata / sesi', sessions.length ? formatRupiah(Math.round(total / sessions.length)) : '—', 'termasuk cetak tambahan'),
+      kpi('QRIS · Tunai', `${qris.length} · ${cash.length}`, `${formatRupiah(sum(qris))} · ${formatRupiah(sum(cash))}`),
+      kpi('Belum selesai', String(pending), 'menunggu bayar / verifikasi'),
+    ].join('');
+
+    // Per hari
+    const byDay = new Map();
+    paid.forEach((t) => {
+      const k = localDateKey(t.verifiedAt || t.createdAt);
+      byDay.set(k, (byDay.get(k) || 0) + (Number(t.amount) || 0));
+    });
+    const days = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-31);
+    const max = Math.max(1, ...days.map((d) => d[1]));
+    $('report-bars').innerHTML = days.length
+      ? days
+          .map(([d, v]) => {
+            const label = new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+            return `<div class="report-bar-row" title="${d}: ${formatRupiah(v)}"><span>${label}</span><div class="report-bar"><i style="width:${(v / max) * 100}%"></i></div><b>${formatRupiah(v)}</b></div>`;
+          })
+          .join('')
+      : '<p class="muted-empty">Belum ada transaksi lunas pada rentang ini.</p>';
+
+    const group = (keyFn) => {
+      const m = new Map();
+      paid.forEach((t) => {
+        const k = keyFn(t) || '—';
+        const g = m.get(k) || { n: 0, v: 0 };
+        g.n += t.type === 'session' ? 1 : 0;
+        g.v += Number(t.amount) || 0;
+        m.set(k, g);
+      });
+      return [...m.entries()].sort((a, b) => b[1].v - a[1].v);
+    };
+    const tbl = (rowsG, head) =>
+      `<tr><th>${head}</th><th>Sesi</th><th>Pendapatan</th></tr>` +
+      (rowsG.length
+        ? rowsG.map(([k, g]) => `<tr><td>${escapeHtml(k)}</td><td>${g.n}</td><td>${formatRupiah(g.v)}</td></tr>`).join('')
+        : '<tr><td colspan="3" class="muted-empty">—</td></tr>');
+    $('report-by-template').innerHTML = tbl(group((t) => t.templateName), 'Template');
+    $('report-by-event').innerHTML = tbl(group((t) => t.eventName), 'Event');
+
+    const statusLabel = {
+      PAID: 'Lunas',
+      PENDING_PAYMENT: 'Menunggu bayar',
+      PENDING_VERIFICATION: 'Menunggu verifikasi',
+      REJECTED: 'Ditolak',
+      EXPIRED: 'Kedaluwarsa',
+    };
+    $('report-tx-count').textContent = `${rows.length} transaksi`;
+    $('report-tx').innerHTML =
+      '<tr><th>Waktu</th><th>Event</th><th>Jenis</th><th>Metode</th><th>Nominal</th><th>Status</th></tr>' +
+      rows
+        .slice(0, 300)
+        .map((t) => {
+          const when = new Date(t.createdAt).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+          const jenis = t.type === 'extra_print' ? `Cetak +${t.quantity || 1}` : 'Sesi';
+          return `<tr><td>${when}</td><td>${escapeHtml(t.eventName || '')}<small>${escapeHtml(t.templateName || '')}</small></td><td>${jenis}</td><td>${t.paymentMethod === 'QRIS' ? 'QRIS' : 'Tunai'}</td><td>${formatRupiah(t.amount)}</td><td><span class="report-status s-${String(t.status).toLowerCase()}">${statusLabel[t.status] || t.status}</span></td></tr>`;
+        })
+        .join('');
+  }
+
+  function exportReportCsv() {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['waktu', 'id_transaksi', 'event', 'template', 'jenis', 'jumlah', 'metode', 'nominal', 'status', 'diverifikasi_oleh'];
+    const lines = [head.join(',')].concat(
+      report.filtered.map((t) =>
+        [
+          new Date(t.createdAt).toLocaleString('id-ID'),
+          t.id,
+          t.eventName,
+          t.templateName,
+          t.type === 'extra_print' ? 'cetak_tambahan' : 'sesi',
+          t.quantity || 1,
+          t.paymentMethod,
+          t.amount,
+          t.status,
+          t.verifiedBy || '',
+        ]
+          .map(esc)
+          .join(',')
+      )
+    );
+    const csv = `﻿${lines.join('\r\n')}`;
+    const url = `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`;
+    downloadDataUrl(url, `laporan-penjualan-${$('report-from').value || 'awal'}_${$('report-to').value}.csv`);
+  }
+
   function downloadDataUrl(dataUrl, filename) {
     if (!dataUrl) return;
     const a = document.createElement('a');
@@ -2235,6 +2396,7 @@
     $('set-drive-client-secret').value = gd.clientSecret || '';
     $('set-drive-retention').value = String(gd.retentionDays ?? 5);
     renderDriveStatus(await window.lumibooth.getDriveStatus());
+    renderGlobalQrisStatus();
     try {
       const info = await window.lumibooth.getDanaWebhookInfo();
       $('set-dana-webhook-url').value = info.url;
@@ -2243,6 +2405,15 @@
     syncGatewayFieldVisibility();
 
     $('modal-settings').classList.remove('hidden');
+  }
+
+  function renderGlobalQrisStatus() {
+    const gw = state.settings.paymentGateway || {};
+    const has = Boolean(gw.qrisPayload);
+    $('set-qris-status').textContent = has
+      ? `QRIS global aktif: ${gw.qrisMerchantName || 'merchant'}${gw.qrisMerchantCity ? ` (${gw.qrisMerchantCity})` : ''}`
+      : 'Belum ada QRIS global. Event tanpa QRIS sendiri tidak bisa membuat QRIS bernominal.';
+    $('btn-set-clear-qris').classList.toggle('hidden', !has);
   }
 
   function renderDriveStatus(st) {
@@ -2736,6 +2907,42 @@
     $('btn-refresh-cameras').addEventListener('click', openHardwareSettingsModal);
     $('set-gw-provider').addEventListener('change', syncGatewayFieldVisibility);
     $('btn-drive-connect').addEventListener('click', connectGoogleDrive);
+    $('btn-events-report').addEventListener('click', openSalesReport);
+    $('btn-close-report').addEventListener('click', () => $('modal-report').classList.add('hidden'));
+    $('btn-report-csv').addEventListener('click', exportReportCsv);
+    document.querySelectorAll('#report-range-chips button').forEach((b) =>
+      b.addEventListener('click', () => setReportRange(b.dataset.range))
+    );
+    ['report-from', 'report-to', 'report-event'].forEach((id) =>
+      $(id).addEventListener('change', () => {
+        document.querySelectorAll('#report-range-chips button').forEach((b) => b.classList.remove('active'));
+        renderReport();
+      })
+    );
+    $('btn-set-upload-qris').addEventListener('click', async () => {
+      const picked = await window.lumibooth.chooseImageFile('Pilih Gambar QRIS (berlaku untuk semua event)');
+      if (!picked) return;
+      const decoded = await window.lumibooth.decodeQris(picked.dataUrl);
+      if (!decoded.ok) {
+        alert(`QRIS tidak bisa dibaca: ${decoded.error}`);
+        return;
+      }
+      state.settings = await window.lumibooth.saveSettings({
+        paymentGateway: {
+          qrisPayload: decoded.payload,
+          qrisMerchantName: decoded.merchantName,
+          qrisMerchantCity: decoded.merchantCity,
+        },
+      });
+      renderGlobalQrisStatus();
+    });
+    $('btn-set-clear-qris').addEventListener('click', async () => {
+      if (!confirm('Hapus QRIS global?')) return;
+      state.settings = await window.lumibooth.saveSettings({
+        paymentGateway: { qrisPayload: '', qrisMerchantName: '', qrisMerchantCity: '' },
+      });
+      renderGlobalQrisStatus();
+    });
     $('btn-drive-disconnect').addEventListener('click', async () => {
       if (!confirm('Putuskan Google Drive? Sesi baru akan memakai link lokal.')) return;
       renderDriveStatus(await window.lumibooth.disconnectDrive());

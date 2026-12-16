@@ -153,7 +153,7 @@ window.BoothRenderer = (() => {
         ctx.font = `700 ${Math.max(12, Math.round(28 * scale))}px "Segoe UI", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`PHOTO ${originalIdx + 1}`, 0, 0);
+        ctx.fillText(`Foto ${(phShot[originalIdx] ?? originalIdx) + 1}`, 0, 0);
       }
 
       ctx.restore();

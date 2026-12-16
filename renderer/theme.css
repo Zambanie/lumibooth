@@ -1,0 +1,641 @@
+/* =====================================================================
+   LumiBooth — tema "Tirai Beludru"
+   Bilik foto bertirai: dasar plum-cokelat tua (tirai), teks ivory (kertas
+   foto), aksen kuningan (tombol & pilihan), merah safelight kamar gelap
+   hanya untuk momen rekam/hitung mundur. Judul: Fraunces. UI: Instrument Sans.
+   File ini menimpa styles.css; hapus <link> theme.css untuk kembali ke tema lama.
+   ===================================================================== */
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('fonts/fraunces-latin-full-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('fonts/fraunces-latin-full-italic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('fonts/instrument-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Palet */
+  --velvet: #1d1418;        /* tirai: latar utama */
+  --velvet-deep: #150e11;   /* bayangan lipatan */
+  --booth: #271c21;         /* panel */
+  --booth-raised: #31242a;  /* panel terangkat / hover */
+  --seam: #46353d;          /* garis jahitan / border */
+  --paper: #f3e9dd;         /* teks utama, kertas foto */
+  --paper-dim: #b9a8ad;     /* teks sekunder */
+  --brass: #cfa25a;         /* aksen */
+  --brass-bright: #e0b974;
+  --brass-ink: #1f150b;
+  --safelight: #e2574c;     /* rekam / hitung mundur */
+
+  /* Pemetaan ke variabel lama */
+  --bg-deep: var(--velvet);
+  --bg-panel: var(--booth);
+  --bg-elevated: var(--booth-raised);
+  --bg-input: #1a1216;
+  --border: rgba(243, 233, 221, 0.1);
+  --border-strong: rgba(243, 233, 221, 0.22);
+  --ink: var(--paper);
+  --ink-muted: var(--paper-dim);
+  --accent: var(--brass);
+  --accent-hover: var(--brass-bright);
+  --accent-ink: var(--brass-ink);
+  --teal: #8fb8c9;
+  --danger: #e5675c;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-lg: 0 30px 70px rgba(8, 3, 5, 0.55);
+
+  --font-sans: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  letter-spacing: 0.002em;
+  -webkit-font-smoothing: antialiased;
+  /* lipatan tirai yang sangat halus + vinyet */
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(207, 162, 90, 0.09), transparent 55%),
+    radial-gradient(140% 100% at 50% 120%, rgba(0, 0, 0, 0.55), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 46px, rgba(0, 0, 0, 0.05) 46px 92px),
+    var(--velvet);
+}
+
+/* ---------- Tipografi ---------- */
+h1, h2, h3,
+.topbar-heading h2,
+.modal-head h2,
+.cust-event-title,
+.stat-value,
+.event-card h3,
+.welcome-copy h1 {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 50, 'WONK' 0;
+  letter-spacing: -0.012em;
+  font-weight: 560;
+}
+.topbar-heading h2 { font-size: 21px; }
+.topbar-heading p { color: var(--paper-dim); }
+.modal-head h2 { font-size: 22px; }
+
+/* Label kecil: tanpa huruf kapital berjarak lebar */
+.eyebrow,
+.stat-label,
+.event-stats-row span,
+.tool-section-title,
+.pose-tag,
+.filmstrip-head,
+.card-label,
+.settings-group h3,
+.tx-badge,
+.report-kpi span,
+.report-panel h3,
+.report-table th {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+.tool-section-title,
+.card-label,
+.settings-group h3,
+.report-panel h3 {
+  font-family: var(--font-display);
+  font-size: 15px !important;
+  font-weight: 560;
+  color: var(--paper) !important;
+}
+.report-table th,
+.report-kpi span,
+.event-stats-row span,
+.stat-label {
+  font-size: 12px !important;
+  color: var(--paper-dim) !important;
+  font-weight: 500;
+}
+label,
+.field-group label {
+  color: var(--paper-dim);
+  font-weight: 500;
+}
+
+/* ---------- Tombol ---------- */
+.btn {
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn-accent {
+  background: var(--brass);
+  color: var(--brass-ink);
+  border-color: transparent;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+}
+.btn-accent:hover:not(:disabled) {
+  background: var(--brass-bright);
+}
+.btn-outline {
+  background: transparent;
+  border-color: var(--seam);
+  color: var(--paper);
+}
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--brass);
+  color: var(--brass-bright);
+}
+.btn-ghost { color: var(--paper-dim); }
+.btn-ghost:hover:not(:disabled) { color: var(--paper); }
+.btn-danger {
+  background: transparent;
+  border-color: rgba(229, 103, 92, 0.45);
+  color: #f0a29a;
+}
+.btn:focus-visible,
+.input-dark:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
+}
+.link-btn { color: var(--brass); }
+
+/* ---------- Input ---------- */
+.input-dark,
+input[type='text'],
+input[type='number'],
+input[type='password'],
+input[type='date'],
+select,
+textarea {
+  background: var(--bg-input);
+  border-color: var(--seam);
+  border-radius: var(--radius-sm);
+  color: var(--paper);
+}
+.input-dark:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--brass);
+}
+
+/* ---------- Bilah atas & panel ---------- */
+.studio-topbar,
+.welcome-topbar {
+  background: rgba(21, 14, 17, 0.72);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(6px);
+}
+.modal-card {
+  background: var(--booth);
+  border: 1px solid var(--seam);
+  border-radius: var(--radius-lg);
+}
+.modal-backdrop {
+  background: rgba(12, 6, 9, 0.72);
+}
+.settings-group,
+.report-panel,
+.inspector-panel,
+.config-panel,
+.tool-section {
+  border-color: var(--border);
+}
+
+/* ---------- Dashboard event: kartu seperti cetakan foto ---------- */
+.event-card {
+  background: var(--booth);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  position: relative;
+}
+.event-card:hover {
+  border-color: rgba(207, 162, 90, 0.45);
+}
+.event-card h3 {
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+/* ---------- Layar sambutan pelanggan (momen utama kiosk) ---------- */
+.customer-idle-shell {
+  position: relative;
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(207, 162, 90, 0.1), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 60px, rgba(0, 0, 0, 0.08) 60px 120px),
+    var(--velvet);
+}
+/* tepi film-strip di atas & bawah layar */
+.customer-idle-shell::before,
+.customer-idle-shell::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 34px;
+  background:
+    radial-gradient(circle at 50% 50%, var(--velvet) 0 6px, transparent 6.5px) 0 50% / 30px 34px repeat-x,
+    #0d0709;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.customer-idle-shell::before { top: 0; }
+.customer-idle-shell::after { bottom: 0; }
+.customer-idle-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  max-width: 980px !important;
+}
+#cust-event-sub {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--brass-bright);
+}
+.cust-event-title {
+  font-size: clamp(52px, 8.4vw, 116px) !important;
+  line-height: 0.98 !important;
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  letter-spacing: -0.025em;
+  color: var(--paper);
+  text-wrap: balance;
+  margin: 10px 0 18px;
+}
+.cust-event-meta {
+  font-size: 17px;
+  color: var(--paper-dim);
+}
+.cust-package-badge {
+  background: transparent;
+  border: 1px solid var(--seam);
+  color: var(--paper);
+  font-weight: 500;
+}
+#btn-cust-start {
+  font-size: 22px;
+  padding: 20px 46px;
+  margin-top: 10px;
+}
+.cust-idle-footer {
+  bottom: 46px !important;
+  opacity: 0.35;
+}
+
+/* ---------- Pilih template: pratinjau seperti cetakan foto ---------- */
+.cust-tpl-card {
+  background: var(--booth);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.15s, transform 0.15s;
+}
+.cust-tpl-card:hover { border-color: var(--seam); }
+.cust-tpl-card.selected {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 1px var(--brass), 0 18px 40px rgba(0, 0, 0, 0.4);
+}
+.cust-tpl-card canvas {
+  background: transparent !important;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+.cust-tpl-card strong {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 560;
+  color: var(--paper) !important;
+}
+
+/* ---------- Kamera & hitung mundur ---------- */
+.camera-stage-inner {
+  border-color: var(--seam);
+  border-radius: var(--radius-lg);
+}
+.countdown-num {
+  font-family: var(--font-display);
+  font-weight: 500;
+  color: var(--paper);
+}
+.countdown-circle {
+  border-color: var(--safelight) !important;
+  box-shadow: 0 0 60px rgba(226, 87, 76, 0.35);
+}
+.countdown-sub {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 26px;
+}
+.shutter-ring {
+  border-color: var(--safelight);
+  background: rgba(226, 87, 76, 0.14);
+}
+.shutter-core { background: var(--safelight) !important; }
+#mode-boomerang #btn-boom-record {
+  background: var(--safelight);
+  color: #fff;
+}
+.pose-guide-card {
+  background: rgba(21, 14, 17, 0.82);
+  border-color: var(--seam);
+}
+.pose-tag {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--brass-bright);
+}
+
+/* ---------- Pilihan (filter, stiker) ---------- */
+.tone-btn.selected,
+.sticker-pick:hover {
+  border-color: var(--brass);
+  background: rgba(207, 162, 90, 0.12);
+}
+
+/* ---------- Editor template ---------- */
+.des-ph-box {
+  border-color: #8fb8c9;
+  background: rgba(143, 184, 201, 0.2);
+}
+.des-ph-box.selected {
+  border-color: var(--brass);
+  background: rgba(207, 162, 90, 0.24);
+}
+
+/* ---------- Gerak ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Beranda admin ---------- */
+.welcome-copy h1 {
+  font-size: clamp(40px, 4.6vw, 62px);
+  line-height: 1.04;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+.welcome-copy p {
+  max-width: 46ch;
+  font-size: 16.5px;
+  line-height: 1.6;
+  color: var(--paper-dim);
+}
+.welcome-feature-panel {
+  background: var(--booth);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.feature-stat-card {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 0 18px !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  display: flex !important;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.feature-stat-card .stat-value {
+  font-size: 44px;
+  font-weight: 500;
+  color: var(--brass-bright);
+}
+.welcome-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.welcome-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  column-gap: 12px;
+}
+.welcome-steps li::before {
+  content: counter(step);
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--seam);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--brass-bright);
+}
+.welcome-steps strong {
+  font-family: var(--font-display);
+  font-weight: 560;
+  font-size: 17px;
+}
+.welcome-steps span {
+  color: var(--paper-dim);
+  line-height: 1.5;
+}
+.brand-mark,
+.brand-logo {
+  background: var(--brass) !important;
+  color: var(--brass-ink) !important;
+  font-family: var(--font-display);
+}
+#ui-brand-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+#ui-brand-sub {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--paper-dim);
+}
+
+/* ---------- Penyempurnaan admin ---------- */
+/* Layar admin lebih tenang: tirai hanya di layar tamu */
+.screen:not(#screen-customer-welcome) {
+  background: transparent;
+}
+body {
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(207, 162, 90, 0.07), transparent 55%),
+    radial-gradient(140% 100% at 50% 120%, rgba(0, 0, 0, 0.5), transparent 60%),
+    var(--velvet);
+}
+.customer-idle-shell {
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(207, 162, 90, 0.12), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0, rgba(255, 255, 255, 0.025) 34px, rgba(0, 0, 0, 0.16) 68px),
+    var(--velvet) !important;
+}
+.mini-label,
+.brand-sub,
+.eyebrow {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+.mini-label {
+  font-family: var(--font-display);
+  font-size: 14px !important;
+  color: var(--paper) !important;
+}
+
+/* Kartu event */
+.event-card-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 560;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+.event-card-meta { color: var(--paper-dim); margin-top: 4px; }
+.event-badge {
+  background: rgba(207, 162, 90, 0.12);
+  border: 1px solid rgba(207, 162, 90, 0.35);
+  color: var(--brass-bright);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.event-badge.is-cash {
+  background: transparent;
+  border-color: var(--seam);
+  color: var(--paper-dim);
+}
+.event-stats-row {
+  background: transparent !important;
+  border: 0 !important;
+  border-top: 1px solid var(--border) !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  padding: 12px 0 !important;
+}
+.event-stats-row strong {
+  font-variant-numeric: tabular-nums;
+}
+.event-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.event-card-more {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 2px;
+}
+.event-card-more .btn-del:hover { color: #f0a29a; }
+
+/* Tab konfigurasi */
+.config-tab {
+  border-radius: var(--radius-sm);
+  color: var(--paper-dim);
+}
+.config-tab.active {
+  background: rgba(207, 162, 90, 0.1);
+  border-color: rgba(207, 162, 90, 0.4);
+  color: var(--brass-bright);
+}
+.qris-toggle-card {
+  background: var(--booth) !important;
+  border-color: var(--seam) !important;
+}
+.tx-badge { font-weight: 600; }
+
+.events-grid { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+.event-card-actions .btn { white-space: nowrap; }
+
+/* Pilih template (dilihat tamu): kartu besar, tengah */
+.cust-templates-grid {
+  justify-content: center;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 320px)) !important;
+  gap: 28px !important;
+  padding-top: 36px !important;
+}
+.cust-tpl-card {
+  padding: 22px 22px 20px !important;
+  text-align: center;
+}
+.cust-tpl-card span {
+  color: var(--paper-dim) !important;
+  font-size: 14px !important;
+  line-height: 1.45;
+}
+#cust-selected-tpl-info { font-size: 17px; }
+button, input, select, textarea { font-family: inherit; }
+
+/* Timer sesi tidak menutupi tombol di bilah atas */
+body:has(#session-timer-badge:not(.hidden)) .studio-topbar {
+  padding-right: 140px;
+}
+.session-timer {
+  background: rgba(21, 14, 17, 0.92);
+  border-color: var(--seam);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pembayaran: nominal & QR jadi pusat perhatian */
+#pay-total-amount {
+  font-family: var(--font-display);
+  font-size: 46px !important;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  color: var(--brass-bright) !important;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+#pay-qris-img {
+  width: min(320px, 32vw) !important;
+  height: auto !important;
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: #fff;
+}
+#pay-qris-mode-badge {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--brass-bright);
+}
+.pay-status-banner {
+  background: rgba(207, 162, 90, 0.08) !important;
+  border-color: rgba(207, 162, 90, 0.35) !important;
+  color: var(--paper) !important;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.payment-summary-card,
+.payment-qris-card,
+.pay-panel {
+  background: var(--booth);
+  border-color: var(--border);
+  border-radius: var(--radius-lg);
+}
+#pay-event-name { font-size: 24px; }
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--brass);
+}

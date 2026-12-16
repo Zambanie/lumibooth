@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('lumibooth', {
   verifyStaffPin: (payload) => ipcRenderer.invoke('payment:verify-staff-pin', payload),
   canStartSession: (payload) => ipcRenderer.invoke('session:can-start', payload),
   listPayments: (eventId) => ipcRenderer.invoke('payment:list', eventId),
+  listAllPayments: () => ipcRenderer.invoke('payment:list-all'),
   printAuthorized: (payload) => ipcRenderer.invoke('printer:print-authorized', payload),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),

@@ -132,6 +132,8 @@ window.TemplateDesigner = (() => {
 
     workingTemplate = base;
     selectedPhId = workingTemplate.placeholders[0]?.id || null;
+    selectedIds = new Set(selectedPhId ? [selectedPhId] : []);
+    clipboard = [];
     clearTimeout(historyTimer);
     historyTimer = null;
     history = [];
@@ -159,6 +161,7 @@ window.TemplateDesigner = (() => {
   }
 
   function syncAllUI() {
+    syncSelectionSet();
     $('des-template-name').value = workingTemplate.name || '';
     $('des-canvas-w').value = String(workingTemplate.canvasWidth);
     $('des-canvas-h').value = String(workingTemplate.canvasHeight);
@@ -227,18 +230,130 @@ window.TemplateDesigner = (() => {
   }
 
   function updateSelectionStateOnly() {
+    syncSelectionSet();
+    const single = selectedIds.size === 1;
     $('des-placeholders-layer')
       .querySelectorAll('.des-ph-box')
-      .forEach((el) => el.classList.toggle('selected', el.dataset.phId === selectedPhId));
+      .forEach((el) => {
+        el.classList.toggle('selected', selectedIds.has(el.dataset.phId));
+        el.classList.toggle('primary', single && el.dataset.phId === selectedPhId);
+      });
 
     $('des-layers-list')
       .querySelectorAll('.layer-item[data-ph-id]')
-      .forEach((el) => el.classList.toggle('selected', el.dataset.phId === selectedPhId));
+      .forEach((el) => el.classList.toggle('selected', selectedIds.has(el.dataset.phId)));
+    const cnt = $('des-sel-count');
+    if (cnt) cnt.textContent = selectedIds.size > 1 ? `${selectedIds.size} kotak terpilih` : '';
+  }
+
+  // =========================================================
+  // Seleksi ganda, snap, putar & marquee (editor ala Canva)
+  // =========================================================
+  let selectedIds = new Set();
+  let clipboard = [];
+  let pasteCount = 0;
+  const SNAP_PX = 7; // ambang snap dalam piksel layar
+
+  function syncSelectionSet() {
+    const exists = new Set(workingTemplate.placeholders.map((p) => p.id));
+    selectedIds = new Set([...selectedIds].filter((id) => exists.has(id)));
+    if (selectedPhId && !exists.has(selectedPhId)) selectedPhId = null;
+    if (selectedPhId && !selectedIds.has(selectedPhId)) selectedIds = new Set([selectedPhId]);
+    if (!selectedPhId && selectedIds.size) selectedPhId = [...selectedIds][selectedIds.size - 1];
+    if (!selectedPhId) selectedIds.clear();
+  }
+
+  function setSelection(ids, primary) {
+    selectedIds = new Set(ids);
+    selectedPhId = primary ?? (ids.length ? ids[ids.length - 1] : null);
+    if (selectedPhId) selectedIds.add(selectedPhId);
+    updateSelectionStateOnly();
+    renderInspector();
+  }
+
+  function getSelectedList() {
+    return workingTemplate.placeholders.filter((p) => selectedIds.has(p.id));
+  }
+
+  // Kotak pembatas (sejajar sumbu) dari kotak yang mungkin diputar
+  function aabb(ph) {
+    const r = ((ph.rotation || 0) * Math.PI) / 180;
+    const c = Math.abs(Math.cos(r));
+    const s = Math.abs(Math.sin(r));
+    const w = ph.width * c + ph.height * s;
+    const h = ph.width * s + ph.height * c;
+    const cx = ph.x + ph.width / 2;
+    const cy = ph.y + ph.height / 2;
+    return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2, cx, cy };
+  }
+
+  function unionBox(list) {
+    const bs = list.map(aabb);
+    const l = Math.min(...bs.map((b) => b.l));
+    const t = Math.min(...bs.map((b) => b.t));
+    const r = Math.max(...bs.map((b) => b.r));
+    const b = Math.max(...bs.map((x) => x.b));
+    return { l, t, r, b, cx: (l + r) / 2, cy: (t + b) / 2 };
+  }
+
+  function clearGuides() {
+    const g = $('des-guides-layer');
+    if (g) g.innerHTML = '';
+  }
+
+  function drawGuides(xs, ys) {
+    const g = $('des-guides-layer');
+    if (!g) return;
+    g.innerHTML = '';
+    const W = workingTemplate.canvasWidth;
+    const H = workingTemplate.canvasHeight;
+    xs.forEach((x) => {
+      const d = document.createElement('div');
+      d.className = 'des-guide v';
+      d.style.left = `${(x / W) * 100}%`;
+      g.appendChild(d);
+    });
+    ys.forEach((y) => {
+      const d = document.createElement('div');
+      d.className = 'des-guide h';
+      d.style.top = `${(y / H) * 100}%`;
+      g.appendChild(d);
+    });
+  }
+
+  // Hitung koreksi snap untuk kotak gabungan yang digeser (dx, dy)
+  function computeSnap(box, movingIds) {
+    const W = workingTemplate.canvasWidth;
+    const H = workingTemplate.canvasHeight;
+    const thr = SNAP_PX / zoom;
+    const vx = [0, W / 2, W];
+    const vy = [0, H / 2, H];
+    workingTemplate.placeholders.forEach((p) => {
+      if (movingIds.has(p.id) || p.visible === false) return;
+      const b = aabb(p);
+      vx.push(b.l, b.cx, b.r);
+      vy.push(b.t, b.cy, b.b);
+    });
+    const pick = (edges, lines) => {
+      let best = null;
+      edges.forEach((e) => {
+        lines.forEach((ln) => {
+          const d = ln - e;
+          if (Math.abs(d) <= thr && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, line: ln };
+        });
+      });
+      return best;
+    };
+    const sx = pick([box.l, box.cx, box.r], vx);
+    const sy = pick([box.t, box.cy, box.b], vy);
+    return { dx: sx ? sx.d : 0, dy: sy ? sy.d : 0, gx: sx ? [sx.line] : [], gy: sy ? [sy.line] : [] };
   }
 
   function renderPlaceholdersLayer() {
     const layer = $('des-placeholders-layer');
     layer.innerHTML = '';
+    syncSelectionSet();
+    const single = selectedIds.size === 1;
 
     const ordered = [...workingTemplate.placeholders]
       .map((ph, idx) => ({ ph, idx }))
@@ -248,13 +363,14 @@ window.TemplateDesigner = (() => {
       if (ph.visible === false) return;
 
       const box = document.createElement('div');
-      box.className = `des-ph-box ${ph.id === selectedPhId ? 'selected' : ''}`;
+      box.className = `des-ph-box ${selectedIds.has(ph.id) ? 'selected' : ''} ${single && ph.id === selectedPhId ? 'primary' : ''}`;
       box.dataset.phId = ph.id;
       box.style.zIndex = String((ph.zIndex ?? idx) + 1);
       applyBoxElementGeometry(box, ph);
 
       box.innerHTML = `
         <span class="des-ph-label">Foto ${photoNoOf(ph, idx)}</span>
+        <div class="des-handle rot" data-dir="rot" title="Putar (Shift = per 15°)"></div>
         <div class="des-handle nw" data-dir="nw"></div>
         <div class="des-handle n" data-dir="n"></div>
         <div class="des-handle ne" data-dir="ne"></div>
@@ -265,121 +381,302 @@ window.TemplateDesigner = (() => {
         <div class="des-handle w" data-dir="w"></div>
       `;
 
-      box.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-
-        // Update selection classes WITHOUT destroying DOM nodes (prevents orphaned `box` reference!)
-        selectedPhId = ph.id;
-        updateSelectionStateOnly();
-        renderInspector();
-
-        const handleDir = e.target.dataset.dir || '';
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const orig = { x: ph.x, y: ph.y, width: ph.width, height: ph.height, rotation: ph.rotation || 0 };
-        let changed = false;
-        let rafPending = false;
-        let lastPos = null;
-
-        if (typeof box.setPointerCapture === 'function') {
-          try {
-            box.setPointerCapture(e.pointerId);
-          } catch (_) {}
-        }
-
-        const applyPointerMove = (clientX, clientY) => {
-          const dx = (clientX - startX) / zoom;
-          const dy = (clientY - startY) / zoom;
-          if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) changed = true;
-
-          if (!handleDir) {
-            ph.x = roundVal(orig.x + dx);
-            ph.y = roundVal(orig.y + dy);
-          } else {
-            const rad = ((orig.rotation || 0) * Math.PI) / 180;
-            const cos = Math.cos(rad);
-            const sin = Math.sin(rad);
-            // Project drag delta into box's local coordinate axes
-            const ldx = dx * cos + dy * sin;
-            const ldy = -dx * sin + dy * cos;
-
-            let dl = 0;
-            let dr = 0;
-            let dt = 0;
-            let db = 0;
-            if (handleDir.includes('e')) dr = ldx;
-            if (handleDir.includes('w')) dl = ldx;
-            if (handleDir.includes('s')) db = ldy;
-            if (handleDir.includes('n')) dt = ldy;
-
-            let nw = orig.width + dr - dl;
-            let nh = orig.height + db - dt;
-
-            if (nw < 20) {
-              if (handleDir.includes('w')) dl = orig.width - 20;
-              nw = 20;
-            }
-            if (nh < 20) {
-              if (handleDir.includes('n')) dt = orig.height - 20;
-              nh = 20;
-            }
-
-            // Shift of local center in local coords, rotated back to world coords
-            const localCxShift = (dl + dr) / 2;
-            const localCyShift = (dt + db) / 2;
-            const worldCxShift = localCxShift * cos - localCyShift * sin;
-            const worldCyShift = localCxShift * sin + localCyShift * cos;
-
-            const origCx = orig.x + orig.width / 2;
-            const origCy = orig.y + orig.height / 2;
-            const newCx = origCx + worldCxShift;
-            const newCy = origCy + worldCyShift;
-
-            ph.width = roundVal(nw);
-            ph.height = roundVal(nh);
-            ph.x = roundVal(newCx - nw / 2);
-            ph.y = roundVal(newCy - nh / 2);
-          }
-
-          applyBoxElementGeometry(box, ph);
-          renderInspector();
-        };
-
-        const onMove = (ev) => {
-          lastPos = { x: ev.clientX, y: ev.clientY };
-          if (rafPending) return;
-          rafPending = true;
-          requestAnimationFrame(() => {
-            rafPending = false;
-            if (lastPos) applyPointerMove(lastPos.x, lastPos.y);
-          });
-        };
-
-        const onUp = (ev) => {
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          window.removeEventListener('pointercancel', onUp);
-          if (lastPos) applyPointerMove(lastPos.x, lastPos.y);
-          lastPos = null;
-          if (typeof box.releasePointerCapture === 'function') {
-            try {
-              box.releasePointerCapture(ev.pointerId);
-            } catch (_) {}
-          }
-          if (changed) {
-            pushHistory();
-            renderLayersList();
-          }
-        };
-
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
-        window.addEventListener('pointercancel', onUp);
-      });
-
+      box.addEventListener('pointerdown', (e) => onBoxPointerDown(e, ph, box));
       layer.appendChild(box);
     });
+  }
+
+  function onBoxPointerDown(e, ph, box) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+
+    const multiKey = e.shiftKey || e.ctrlKey || e.metaKey;
+    const handleDir = e.target.dataset.dir || '';
+
+    if (!handleDir) {
+      if (multiKey) {
+        const ids = new Set(selectedIds);
+        if (ids.has(ph.id)) {
+          ids.delete(ph.id);
+          setSelection([...ids], ids.size ? [...ids][ids.size - 1] : null);
+          renderPlaceholdersLayer();
+          return;
+        }
+        ids.add(ph.id);
+        setSelection([...ids], ph.id);
+      } else if (!selectedIds.has(ph.id)) {
+        setSelection([ph.id], ph.id);
+      } else {
+        selectedPhId = ph.id;
+        renderInspector();
+      }
+      // handle hanya tampil kalau tepat 1 terpilih
+      const single = selectedIds.size === 1;
+      $('des-placeholders-layer')
+        .querySelectorAll('.des-ph-box')
+        .forEach((el) => el.classList.toggle('primary', single && el.dataset.phId === selectedPhId));
+    }
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const movers = handleDir ? [ph] : getSelectedList();
+    const moverIds = new Set(movers.map((p) => p.id));
+    const origins = new Map(movers.map((p) => [p.id, { x: p.x, y: p.y }]));
+    const orig = { x: ph.x, y: ph.y, width: ph.width, height: ph.height, rotation: ph.rotation || 0 };
+    const origUnion = unionBox(movers);
+    const boxRect = box.getBoundingClientRect();
+    const centerScreen = { x: boxRect.left + boxRect.width / 2, y: boxRect.top + boxRect.height / 2 };
+    const startAngle = Math.atan2(startY - centerScreen.y, startX - centerScreen.x);
+    let changed = false;
+    let rafPending = false;
+    let lastEv = null;
+
+    if (typeof box.setPointerCapture === 'function') {
+      try {
+        box.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+
+    const apply = (ev) => {
+      const dx = (ev.clientX - startX) / zoom;
+      const dy = (ev.clientY - startY) / zoom;
+      if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) changed = true;
+
+      if (!handleDir) {
+        // Geser semua kotak terpilih + snap ke tepi/tengah canvas & kotak lain (Alt = tanpa snap)
+        let sdx = 0;
+        let sdy = 0;
+        if (!ev.altKey) {
+          const moved = {
+            l: origUnion.l + dx,
+            r: origUnion.r + dx,
+            cx: origUnion.cx + dx,
+            t: origUnion.t + dy,
+            b: origUnion.b + dy,
+            cy: origUnion.cy + dy,
+          };
+          const snap = computeSnap(moved, moverIds);
+          sdx = snap.dx;
+          sdy = snap.dy;
+          drawGuides(snap.gx, snap.gy);
+        } else {
+          clearGuides();
+        }
+        movers.forEach((p) => {
+          const o = origins.get(p.id);
+          p.x = roundVal(o.x + dx + sdx);
+          p.y = roundVal(o.y + dy + sdy);
+          const el = getBoxElementById(p.id);
+          if (el) applyBoxElementGeometry(el, p);
+        });
+      } else if (handleDir === 'rot') {
+        const ang = Math.atan2(ev.clientY - centerScreen.y, ev.clientX - centerScreen.x);
+        let deg = orig.rotation + ((ang - startAngle) * 180) / Math.PI;
+        deg = ((((deg + 180) % 360) + 360) % 360) - 180;
+        if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+        else {
+          const near = Math.round(deg / 90) * 90;
+          if (Math.abs(deg - near) < 3) deg = near;
+        }
+        ph.rotation = roundVal(deg);
+        applyBoxElementGeometry(box, ph);
+      } else {
+        const rad = ((orig.rotation || 0) * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const ldx = dx * cos + dy * sin;
+        const ldy = -dx * sin + dy * cos;
+
+        let dl = 0;
+        let dr = 0;
+        let dt = 0;
+        let db = 0;
+        if (handleDir.includes('e')) dr = ldx;
+        if (handleDir.includes('w')) dl = ldx;
+        if (handleDir.includes('s')) db = ldy;
+        if (handleDir.includes('n')) dt = ldy;
+
+        let nw = Math.max(20, orig.width + dr - dl);
+        let nh = Math.max(20, orig.height + db - dt);
+
+        // Shift pada sudut = kunci rasio
+        if (ev.shiftKey && handleDir.length === 2) {
+          const ar = orig.width / orig.height;
+          if (nw / nh > ar) nh = nw / ar;
+          else nw = nh * ar;
+        }
+        dr = handleDir.includes('e') ? nw - orig.width : 0;
+        dl = handleDir.includes('w') ? orig.width - nw : 0;
+        db = handleDir.includes('s') ? nh - orig.height : 0;
+        dt = handleDir.includes('n') ? orig.height - nh : 0;
+
+        const localCxShift = (dl + dr) / 2;
+        const localCyShift = (dt + db) / 2;
+        const worldCxShift = localCxShift * cos - localCyShift * sin;
+        const worldCyShift = localCxShift * sin + localCyShift * cos;
+        const newCx = orig.x + orig.width / 2 + worldCxShift;
+        const newCy = orig.y + orig.height / 2 + worldCyShift;
+
+        ph.width = roundVal(nw);
+        ph.height = roundVal(nh);
+        ph.x = roundVal(newCx - nw / 2);
+        ph.y = roundVal(newCy - nh / 2);
+        applyBoxElementGeometry(box, ph);
+      }
+      renderInspector();
+    };
+
+    const onMove = (ev) => {
+      lastEv = { clientX: ev.clientX, clientY: ev.clientY, shiftKey: ev.shiftKey, altKey: ev.altKey };
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        if (lastEv) apply(lastEv);
+      });
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (lastEv) apply(lastEv);
+      lastEv = null;
+      clearGuides();
+      if (typeof box.releasePointerCapture === 'function') {
+        try {
+          box.releasePointerCapture(ev.pointerId);
+        } catch (_) {}
+      }
+      if (changed) {
+        pushHistory();
+        renderLayersList();
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  // Seret di area kosong = kotak seleksi (marquee)
+  function startMarquee(e) {
+    const layer = $('des-placeholders-layer');
+    const rect = layer.getBoundingClientRect();
+    const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+    const base = additive ? new Set(selectedIds) : new Set();
+    if (!additive) setSelection([], null);
+    renderPlaceholdersLayer();
+
+    const mq = document.createElement('div');
+    mq.className = 'des-marquee';
+    layer.appendChild(mq);
+    const sx = e.clientX;
+    const sy = e.clientY;
+
+    const onMove = (ev) => {
+      const l = Math.min(sx, ev.clientX);
+      const t = Math.min(sy, ev.clientY);
+      const w = Math.abs(ev.clientX - sx);
+      const h = Math.abs(ev.clientY - sy);
+      mq.style.left = `${l - rect.left}px`;
+      mq.style.top = `${t - rect.top}px`;
+      mq.style.width = `${w}px`;
+      mq.style.height = `${h}px`;
+      const tl = (l - rect.left) / zoom;
+      const tt = (t - rect.top) / zoom;
+      const tr = tl + w / zoom;
+      const tb = tt + h / zoom;
+      const hit = new Set(base);
+      workingTemplate.placeholders.forEach((p) => {
+        if (p.visible === false) return;
+        const b = aabb(p);
+        if (b.l < tr && b.r > tl && b.t < tb && b.b > tt) hit.add(p.id);
+      });
+      selectedIds = hit;
+      selectedPhId = hit.size ? [...hit][hit.size - 1] : null;
+      updateSelectionStateOnly();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      mq.remove();
+      renderPlaceholdersLayer();
+      renderInspector();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  // Rata & distribusi: 1 kotak = terhadap canvas, >=2 = terhadap kotak gabungan
+  function alignSelected(mode) {
+    const list = getSelectedList();
+    if (!list.length) return;
+    const W = workingTemplate.canvasWidth;
+    const H = workingTemplate.canvasHeight;
+    const ref = list.length === 1 ? { l: 0, t: 0, r: W, b: H, cx: W / 2, cy: H / 2 } : unionBox(list);
+
+    if (mode === 'dist-h' || mode === 'dist-v') {
+      if (list.length < 3) return;
+      const horiz = mode === 'dist-h';
+      const sorted = [...list].sort((a, b) => (horiz ? aabb(a).cx - aabb(b).cx : aabb(a).cy - aabb(b).cy));
+      const first = aabb(sorted[0]);
+      const last = aabb(sorted[sorted.length - 1]);
+      const step = ((horiz ? last.cx - first.cx : last.cy - first.cy) / (sorted.length - 1));
+      sorted.forEach((p, i) => {
+        const b = aabb(p);
+        if (horiz) p.x = roundVal(p.x + (first.cx + step * i - b.cx));
+        else p.y = roundVal(p.y + (first.cy + step * i - b.cy));
+      });
+    } else {
+      list.forEach((p) => {
+        const b = aabb(p);
+        if (mode === 'left') p.x = roundVal(p.x + (ref.l - b.l));
+        if (mode === 'hcenter') p.x = roundVal(p.x + (ref.cx - b.cx));
+        if (mode === 'right') p.x = roundVal(p.x + (ref.r - b.r));
+        if (mode === 'top') p.y = roundVal(p.y + (ref.t - b.t));
+        if (mode === 'vcenter') p.y = roundVal(p.y + (ref.cy - b.cy));
+        if (mode === 'bottom') p.y = roundVal(p.y + (ref.b - b.b));
+      });
+    }
+    pushHistory();
+    syncAllUI();
+  }
+
+  function copySelection() {
+    clipboard = cloneTpl(getSelectedList());
+    pasteCount = 0;
+  }
+
+  function pasteClipboard(items = clipboard) {
+    if (!items.length) return;
+    materializePhotoNos();
+    pasteCount += 1;
+    let nextNo = Math.max(0, ...workingTemplate.placeholders.map((p) => p.photoNo));
+    const newIds = [];
+    items.forEach((src) => {
+      nextNo += 1;
+      const copy = {
+        ...cloneTpl(src),
+        id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        x: roundVal(src.x + 30 * pasteCount),
+        y: roundVal(src.y + 30 * pasteCount),
+        zIndex: workingTemplate.placeholders.length,
+        photoNo: nextNo,
+      };
+      workingTemplate.placeholders.push(copy);
+      newIds.push(copy.id);
+    });
+    selectedIds = new Set(newIds);
+    selectedPhId = newIds[newIds.length - 1];
+    pushHistory();
+    syncAllUI();
+  }
+
+  function setZoom(z) {
+    zoom = Math.max(0.1, Math.min(2, z));
+    applyArtboardScale();
   }
 
   function getSelectedPh() {
@@ -452,7 +749,7 @@ window.TemplateDesigner = (() => {
 
     ordered.forEach(({ ph, idx }) => {
       const row = document.createElement('div');
-      row.className = `layer-item ${ph.id === selectedPhId ? 'selected' : ''}`;
+      row.className = `layer-item ${selectedIds.has(ph.id) ? 'selected' : ''}`;
       row.dataset.phId = ph.id;
       row.innerHTML = `
         <span>Kotak ${idx + 1} · Foto ${photoNoOf(ph, idx)} (${Math.round(ph.width)}×${Math.round(ph.height)})</span>
@@ -465,9 +762,15 @@ window.TemplateDesigner = (() => {
           syncAllUI();
           return;
         }
-        selectedPhId = ph.id;
-        updateSelectionStateOnly();
-        renderInspector();
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          const ids = new Set(selectedIds);
+          if (ids.has(ph.id)) ids.delete(ph.id);
+          else ids.add(ph.id);
+          setSelection([...ids], ids.has(ph.id) ? ph.id : [...ids].pop() || null);
+        } else {
+          setSelection([ph.id], ph.id);
+        }
+        renderPlaceholdersLayer();
       });
       list.appendChild(row);
     });
@@ -525,27 +828,19 @@ window.TemplateDesigner = (() => {
   }
 
   function duplicateSelectedPlaceholder() {
-    const ph = getSelectedPh();
-    if (!ph) return;
-    materializePhotoNos();
-    const copy = {
-      ...cloneTpl(ph),
-      photoNo: Math.max(0, ...workingTemplate.placeholders.map((p) => p.photoNo)) + 1,
-      id: `ph-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-      x: roundVal(ph.x + 30),
-      y: roundVal(ph.y + 30),
-      zIndex: workingTemplate.placeholders.length,
-    };
-    workingTemplate.placeholders.push(copy);
-    selectedPhId = copy.id;
-    pushHistory();
-    syncAllUI();
+    const list = getSelectedList();
+    if (!list.length) return;
+    const saved = pasteCount;
+    pasteCount = 0;
+    pasteClipboard(cloneTpl(list));
+    pasteCount = saved;
   }
 
   function deleteSelectedPlaceholder() {
-    if (!selectedPhId) return;
-    workingTemplate.placeholders = workingTemplate.placeholders.filter((p) => p.id !== selectedPhId);
-    selectedPhId = workingTemplate.placeholders[0]?.id || null;
+    if (!selectedIds.size) return;
+    workingTemplate.placeholders = workingTemplate.placeholders.filter((p) => !selectedIds.has(p.id));
+    selectedIds.clear();
+    selectedPhId = null;
     normalizeZIndices();
     pushHistory();
     syncAllUI();
@@ -662,12 +957,34 @@ window.TemplateDesigner = (() => {
 
     // Clicking empty canvas background keeps selection or deselects only if clicking viewport
     $('des-placeholders-layer').addEventListener('pointerdown', (e) => {
-      if (e.target === $('des-placeholders-layer')) {
-        // Blur active input so arrow keys work on canvas if clicked
-        if (document.activeElement && document.activeElement.blur) {
-          document.activeElement.blur();
-        }
-      }
+      if (e.target !== $('des-placeholders-layer')) return;
+      // Blur input supaya shortcut keyboard bekerja di canvas
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      e.preventDefault();
+      startMarquee(e);
+    });
+
+    // Klik area abu-abu di luar artboard = batal pilih
+    $('des-viewport').addEventListener('pointerdown', (e) => {
+      if (e.target !== $('des-viewport')) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      setSelection([], null);
+      renderPlaceholdersLayer();
+    });
+
+    // Ctrl + scroll = zoom
+    $('des-viewport').addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+      },
+      { passive: false }
+    );
+
+    document.querySelectorAll('[data-des-align]').forEach((btn) => {
+      btn.addEventListener('click', () => alignSelected(btn.dataset.desAlign));
     });
 
     // Live keyboard numeric & decimal input bindings for X, Y, Width, Height
@@ -784,49 +1101,101 @@ window.TemplateDesigner = (() => {
       if (!$('screen-designer').classList.contains('active')) return;
       if (!$('modal-tpl-preview').classList.contains('hidden')) return;
       if (isTextInputFocused()) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if (mod && k === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      if (mod && k === 'y') {
         e.preventDefault();
         redo();
         return;
       }
+      if (mod && k === 'a') {
+        e.preventDefault();
+        const ids = workingTemplate.placeholders.filter((p) => p.visible !== false).map((p) => p.id);
+        setSelection(ids, ids[ids.length - 1] || null);
+        renderPlaceholdersLayer();
+        return;
+      }
+      if (mod && k === 'c') {
+        e.preventDefault();
+        copySelection();
+        return;
+      }
+      if (mod && k === 'x') {
+        e.preventDefault();
+        copySelection();
+        deleteSelectedPlaceholder();
+        return;
+      }
+      if (mod && k === 'v') {
+        e.preventDefault();
+        pasteClipboard();
+        return;
+      }
+      if (mod && k === 'd') {
+        e.preventDefault();
+        duplicateSelectedPlaceholder();
+        return;
+      }
+      if (mod && (k === '=' || k === '+')) {
+        e.preventDefault();
+        setZoom(zoom * 1.15);
+        return;
+      }
+      if (mod && k === '-') {
+        e.preventDefault();
+        setZoom(zoom / 1.15);
+        return;
+      }
+      if (mod && k === '0') {
+        e.preventDefault();
+        fitZoom();
+        return;
+      }
+      if (mod && (e.key === ']' || e.key === '[')) {
+        e.preventDefault();
+        moveSelectedLayer(e.key === ']' ? 1 : -1);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setSelection([], null);
+        renderPlaceholdersLayer();
+        return;
+      }
 
-      const ph = getSelectedPh();
-      if (!ph) return;
+      const list = getSelectedList();
+      if (!list.length) return;
 
-      const step = e.shiftKey ? 10 : 1;
-      let moved = false;
-      if (e.key === 'ArrowLeft') {
-        ph.x = roundVal(ph.x - step);
-        moved = true;
-      } else if (e.key === 'ArrowRight') {
-        ph.x = roundVal(ph.x + step);
-        moved = true;
-      } else if (e.key === 'ArrowUp') {
-        ph.y = roundVal(ph.y - step);
-        moved = true;
-      } else if (e.key === 'ArrowDown') {
-        ph.y = roundVal(ph.y + step);
-        moved = true;
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         deleteSelectedPlaceholder();
         return;
       }
 
-      if (moved) {
-        e.preventDefault();
-        const box = getBoxElementById(ph.id);
-        if (box) applyBoxElementGeometry(box, ph);
-        renderInspector();
-        pushHistoryDebounced();
-      }
+      const step = e.shiftKey ? 10 : 1;
+      let ddx = 0;
+      let ddy = 0;
+      if (e.key === 'ArrowLeft') ddx = -step;
+      else if (e.key === 'ArrowRight') ddx = step;
+      else if (e.key === 'ArrowUp') ddy = -step;
+      else if (e.key === 'ArrowDown') ddy = step;
+      if (!ddx && !ddy) return;
+
+      e.preventDefault();
+      list.forEach((p) => {
+        p.x = roundVal(p.x + ddx);
+        p.y = roundVal(p.y + ddy);
+        const box = getBoxElementById(p.id);
+        if (box) applyBoxElementGeometry(box, p);
+      });
+      renderInspector();
+      pushHistoryDebounced();
     });
 
     $('btn-des-preview').addEventListener('click', openPreviewModal);

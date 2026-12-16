@@ -553,6 +553,7 @@ ipcMain.handle('settings:save', (_event, patch) => {
   return settings;
 });
 
+ipcMain.handle('payment:list-all', () => paymentService.listAllTransactions());
 ipcMain.handle('drive:status', () => driveService.getStatus());
 ipcMain.handle('drive:connect', async () => {
   try {

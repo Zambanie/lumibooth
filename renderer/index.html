@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Atelier Booth Pro — Studio Photobooth Suite</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
   <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
@@ -42,33 +43,30 @@
 
       <div class="welcome-hero">
         <div class="welcome-copy">
-          <span class="eyebrow">EVENT WORKFLOW &amp; VISUAL TEMPLATE STUDIO</span>
-          <h1>Kelola Event, Rancang Template Sendiri, &amp; Jalankan Photobooth Profesional.</h1>
+          <h1>Siapkan acara, lalu buka bilik fotonya.</h1>
           <p>
-            Buat event terpisah untuk setiap acara, atur harga paket &amp; QRIS pembayaran, desain tata letak foto secara visual seperti DSLRBooth, lalu jalankan sesi foto dengan kamera DSLR maupun webcam.
+            Setiap acara punya harga, QRIS, dan template sendiri. Saat tamu mulai datang, jalankan mode pelanggan dari dashboard.
           </p>
           <div class="welcome-cta-bar">
             <button type="button" class="btn btn-accent btn-xl" id="btn-enter-dashboard">
-              Buka Event Dashboard →
+              Buka dashboard event
             </button>
             <button type="button" class="btn btn-outline btn-xl" id="btn-quick-create-event">
-              + Buat Event Baru
+              Buat event baru
             </button>
           </div>
         </div>
 
         <div class="welcome-feature-panel">
           <div class="feature-stat-card">
-            <span class="stat-label">Total Event Tersimpan</span>
+            <span class="stat-label">Event tersimpan</span>
             <strong class="stat-value" id="welcome-event-count">0</strong>
-            <span class="stat-note">Masing-masing dengan pengaturan, QRIS &amp; template tersendiri</span>
           </div>
-          <div class="feature-checklist">
-            <div class="feat-row"><span class="feat-dot"></span><span>Visual Template Designer (Drag, Resize, Rotate, Layers, Undo/Redo)</span></div>
-            <div class="feat-row"><span class="feat-dot"></span><span>QRIS Paket Awal &amp; Pembayaran Cetak Tambahan dengan Verifikasi</span></div>
-            <div class="feat-row"><span class="feat-dot"></span><span>Live View DSLR / Capture Card, Retake, Live Photo &amp; Slideshow GIF</span></div>
-            <div class="feat-row"><span class="feat-dot"></span><span>QR Download Publik (4G/5G) + Kirim WhatsApp + Cetak Printer</span></div>
-          </div>
+          <ol class="welcome-steps">
+            <li><strong>Buat event</strong><span>Isi nama acara, harga paket, dan PIN petugas.</span></li>
+            <li><strong>Rancang template</strong><span>Atur kotak foto, background, dan harga per template.</span></li>
+            <li><strong>Jalankan booth</strong><span>Tamu memilih template, membayar, lalu berfoto sendiri.</span></li>
+          </ol>
         </div>
       </div>
     </div>
@@ -83,11 +81,12 @@
         <div class="topbar-left">
           <button type="button" class="btn btn-ghost btn-sm" id="btn-events-welcome">← Welcome</button>
           <div class="topbar-heading">
-            <h2>Event Management Dashboard</h2>
-            <p>Pilih event untuk konfigurasi admin atau langsung jalankan mode pelanggan</p>
+            <h2>Event</h2>
+            <p>Pilih event untuk diatur, atau jalankan booth untuk tamu.</p>
           </div>
         </div>
         <div class="topbar-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-events-report">Laporan Penjualan</button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-events-hardware">Hardware Setup</button>
           <button type="button" class="btn btn-accent" id="btn-create-event">+ Buat Event Baru</button>
         </div>
@@ -117,7 +116,7 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button type="button" class="btn btn-outline" id="btn-config-launch-booth">Jalankan Booth (Customer) ↗</button>
+          <button type="button" class="btn btn-outline" id="btn-config-launch-booth">Jalankan booth</button>
           <button type="button" class="btn btn-accent" id="btn-config-save">Simpan Konfigurasi</button>
         </div>
       </header>
@@ -245,14 +244,14 @@
           <!-- TAB 3: QRIS & PRICING -->
           <div class="config-pane" id="cpane-payment">
             <div class="pane-header">
-              <h3>Pengaturan Pembayaran &amp; Harga Default Event</h3>
+              <h3>Pembayaran &amp; harga</h3>
               <p>Atur metode pembayaran event (QRIS ON/OFF) dan harga default yang berlaku jika template tidak memakai harga custom.</p>
             </div>
 
             <div class="qris-toggle-card">
               <div>
-                <strong>Use QRIS (Pembayaran QRIS untuk Event Ini)</strong>
-                <p id="cfg-use-qris-desc">ON: Pelanggan membayar via Dynamic QRIS. OFF: Pelanggan membayar tunai di kasir (layar tetap terkunci hingga kasir konfirmasi).</p>
+                <strong>Bayar dengan QRIS</strong>
+                <p id="cfg-use-qris-desc">Nyala: tamu scan QRIS dengan nominal yang sudah terisi. Mati: tamu bayar tunai di kasir, dan layar tetap terkunci sampai petugas mengonfirmasi.</p>
               </div>
               <label class="switch-control">
                 <input type="checkbox" id="cfg-pay-enabled" checked />
@@ -293,7 +292,7 @@
                     <input type="password" id="cfg-pay-pin" class="input-dark" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="Min. 4 digit, jangan 1234" />
                   </div>
                   <div class="field-group">
-                    <label>Cadangan Gambar QRIS Manual (Jika Gateway Belum Aktif)</label>
+                    <label>QRIS Khusus Event Ini (opsional — jika kosong memakai QRIS global di Pengaturan)</label>
                     <div class="inline-row">
                       <button type="button" class="btn btn-outline btn-sm" id="btn-cfg-upload-qris">Upload Gambar QRIS</button>
                       <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cfg-clear-qris">Hapus</button>
@@ -310,7 +309,7 @@
               </div>
 
               <div class="qris-preview-panel">
-                <span class="mini-label">QRIS MANUAL CADANGAN</span>
+                <span class="mini-label">Pratinjau QRIS</span>
                 <div class="qris-preview-box" id="cfg-qris-preview-box">
                   <img id="cfg-qris-preview-img" class="hidden" alt="Preview QRIS" />
                   <span id="cfg-qris-empty" class="muted-empty">Dynamic QRIS dibuat otomatis saat provider dikonfigurasi</span>
@@ -407,11 +406,43 @@
           <div class="designer-artboard" id="des-artboard">
             <canvas id="des-bg-canvas"></canvas>
             <div class="designer-overlay" id="des-placeholders-layer"></div>
+            <div class="des-guides-layer" id="des-guides-layer"></div>
           </div>
         </div>
 
         <!-- Right Inspector, Pricing & Layers Panel -->
         <aside class="designer-inspector">
+          <div class="inspector-panel">
+            <div class="des-align-head">
+              <span class="tool-section-title">Rata &amp; Susun</span>
+              <span class="des-sel-count" id="des-sel-count"></span>
+            </div>
+            <div class="des-align-bar" role="toolbar" aria-label="Rata kotak">
+              <button type="button" data-des-align="left" title="Rata kiri"><svg viewBox="0 0 20 20"><path d="M3 2v16"/><rect x="6" y="5" width="10" height="3"/><rect x="6" y="12" width="6" height="3"/></svg></button>
+              <button type="button" data-des-align="hcenter" title="Tengah horizontal"><svg viewBox="0 0 20 20"><path d="M10 2v16"/><rect x="4" y="5" width="12" height="3"/><rect x="6" y="12" width="8" height="3"/></svg></button>
+              <button type="button" data-des-align="right" title="Rata kanan"><svg viewBox="0 0 20 20"><path d="M17 2v16"/><rect x="4" y="5" width="10" height="3"/><rect x="8" y="12" width="6" height="3"/></svg></button>
+              <button type="button" data-des-align="top" title="Rata atas"><svg viewBox="0 0 20 20"><path d="M2 3h16"/><rect x="5" y="6" width="3" height="10"/><rect x="12" y="6" width="3" height="6"/></svg></button>
+              <button type="button" data-des-align="vcenter" title="Tengah vertikal"><svg viewBox="0 0 20 20"><path d="M2 10h16"/><rect x="5" y="4" width="3" height="12"/><rect x="12" y="6" width="3" height="8"/></svg></button>
+              <button type="button" data-des-align="bottom" title="Rata bawah"><svg viewBox="0 0 20 20"><path d="M2 17h16"/><rect x="5" y="4" width="3" height="10"/><rect x="12" y="8" width="3" height="6"/></svg></button>
+              <button type="button" data-des-align="dist-h" title="Jarak horizontal sama (min. 3 kotak)"><svg viewBox="0 0 20 20"><path d="M2 3v14M18 3v14"/><rect x="8.5" y="6" width="3" height="8"/></svg></button>
+              <button type="button" data-des-align="dist-v" title="Jarak vertikal sama (min. 3 kotak)"><svg viewBox="0 0 20 20"><path d="M3 2h14M3 18h14"/><rect x="6" y="8.5" width="8" height="3"/></svg></button>
+            </div>
+            <p class="des-shortcut-hint">1 kotak = rata ke kanvas · 2+ kotak = rata antar kotak</p>
+            <details class="des-shortcuts">
+              <summary>Shortcut keyboard</summary>
+              <ul>
+                <li><kbd>Shift</kbd>/<kbd>Ctrl</kbd> + klik, atau seret di area kosong — pilih banyak</li>
+                <li><kbd>Ctrl</kbd>+<kbd>A</kbd> pilih semua · <kbd>Esc</kbd> batal pilih</li>
+                <li><kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>X</kbd>/<kbd>V</kbd> salin/potong/tempel · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplikat</li>
+                <li><kbd>Delete</kbd> hapus · panah geser 1px · <kbd>Shift</kbd>+panah 10px</li>
+                <li><kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> undo/redo · <kbd>Ctrl</kbd>+<kbd>[</kbd>/<kbd>]</kbd> layer turun/naik</li>
+                <li><kbd>Ctrl</kbd>+scroll atau <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>-</kbd> zoom · <kbd>Ctrl</kbd>+<kbd>0</kbd> fit</li>
+                <li>Saat menggeser: otomatis snap ke tengah/tepi · tahan <kbd>Alt</kbd> untuk bebas</li>
+                <li>Resize sudut + <kbd>Shift</kbd> = kunci rasio · putar + <kbd>Shift</kbd> = per 15°</li>
+              </ul>
+            </details>
+          </div>
+
           <div class="inspector-panel">
             <span class="tool-section-title">Properti Slot Terpilih</span>
             <div id="des-prop-empty" class="muted-empty">Klik salah satu kotak foto di canvas untuk mengatur posisi &amp; ukuran.</div>
@@ -521,7 +552,7 @@
         <p class="cust-event-meta" id="cust-event-meta"></p>
         <div class="cust-package-badge" id="cust-package-summary"></div>
         <button type="button" class="btn btn-accent btn-xl" id="btn-cust-start">
-          Mulai Sesi Foto →
+          Mulai Sesi Foto
         </button>
       </div>
       <div class="cust-idle-footer">
@@ -535,7 +566,7 @@
       <header class="studio-topbar">
         <button type="button" class="btn btn-outline btn-sm" id="btn-cust-tpl-back">← Kembali</button>
         <div class="topbar-heading center">
-          <h2>Pilih Template Foto</h2>
+          <h2>Pilih template</h2>
           <p id="cust-tpl-event-label">Pilih desain template yang tersedia untuk acara ini</p>
         </div>
         <div class="topbar-spacer"></div>
@@ -552,7 +583,7 @@
 
       <footer class="studio-footer">
         <span id="cust-selected-tpl-info">Pilih salah satu template di atas</span>
-        <button type="button" class="btn btn-accent btn-lg" id="btn-cust-tpl-next" disabled>Lanjut →</button>
+        <button type="button" class="btn btn-accent btn-lg" id="btn-cust-tpl-next" disabled>Lanjut</button>
       </footer>
     </div>
   </section>
@@ -568,7 +599,7 @@
           <h2 id="pay-screen-title">Pembayaran Sesi Foto</h2>
           <p id="pay-screen-sub">Layar terkunci hingga pembayaran terverifikasi</p>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" id="btn-open-staff-tx">Panel Verifikasi Petugas</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-open-staff-tx">Petugas</button>
       </header>
 
       <div class="payment-stage">
@@ -577,8 +608,7 @@
             <canvas id="pay-tpl-preview-canvas"></canvas>
           </div>
           <div class="pay-details">
-            <span class="eyebrow">DETAIL TRANSAKSI</span>
-            <h3 id="pay-event-name">Event</h3>
+                        <h3 id="pay-event-name">Event</h3>
             <p id="pay-template-name">Template</p>
             <div class="pay-ref-row">
               <span>Ref Transaksi:</span>
@@ -619,7 +649,7 @@
 
         <!-- QRIS OFF (Cashier) Panel -->
         <div class="payment-qris-card hidden" id="pay-panel-cash">
-          <span class="eyebrow">PEMBAYARAN DI KASIR</span>
+          <span class="eyebrow">Bayar di kasir</span>
           <div class="cash-pay-icon-box">
             <strong>Silakan Bayar di Kasir</strong>
             <span id="pay-cash-amount-hint">Sebutkan kode transaksi &amp; bayar tunai sebesar Rp20.000</span>
@@ -628,7 +658,7 @@
             Status: PENDING_PAYMENT — Menunggu Konfirmasi Kasir
           </div>
           <button type="button" class="btn btn-accent btn-lg full-width" id="btn-staff-confirm-cash">
-            Konfirmasi Pembayaran Tunai (Khusus Petugas) →
+            Konfirmasi Pembayaran Tunai (Khusus Petugas)
           </button>
         </div>
       </div>
@@ -705,7 +735,7 @@
               <button type="button" class="btn btn-ghost" id="btn-boom-skip">Lewati</button>
               <button type="button" class="btn btn-danger hidden" id="btn-boom-retake">↺ Ulangi</button>
               <button type="button" class="btn btn-accent" id="btn-boom-record">● Rekam Boomerang</button>
-              <button type="button" class="btn btn-accent hidden" id="btn-boom-accept">Gunakan &amp; Lanjut →</button>
+              <button type="button" class="btn btn-accent hidden" id="btn-boom-accept">Gunakan &amp; Lanjut</button>
             </div>
 
             <div id="mode-retake" class="retake-dock hidden">
@@ -714,7 +744,7 @@
                 <span id="info-sisa-retake">Sisa ulangi: 3 kali</span>
               </div>
               <button type="button" class="btn btn-danger" id="btn-retake-shot">↺ Ulangi</button>
-              <button type="button" class="btn btn-accent" id="btn-accept-shot">Gunakan &amp; Lanjut →</button>
+              <button type="button" class="btn btn-accent" id="btn-accept-shot">Gunakan &amp; Lanjut</button>
             </div>
           </div>
         </div>
@@ -783,7 +813,7 @@
           </div>
 
           <button type="button" class="btn btn-accent btn-lg full-width" id="btn-export-finish">
-            Simpan &amp; Lihat Hasil Akhir →
+            Simpan &amp; Lihat Hasil Akhir
           </button>
         </aside>
       </div>
@@ -949,7 +979,7 @@
           Saya Sudah Bayar (Kirim Konfirmasi)
         </button>
         <button type="button" class="btn btn-accent full-width" id="btn-confirm-extra-pay">
-          Verifikasi Petugas &amp; Cetak →
+          Verifikasi Petugas &amp; Cetak
         </button>
       </div>
     </div>
@@ -1024,7 +1054,7 @@
   <div class="modal-backdrop hidden" id="modal-settings">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>Hardware, Printer &amp; Network Setup</h2>
+        <h2>Pengaturan perangkat</h2>
         <button type="button" class="link-btn" id="btn-close-settings">Tutup</button>
       </div>
       <div class="modal-body">
@@ -1064,7 +1094,7 @@
             </div>
             <div class="field-group">
               <label for="set-admin-pin">PIN Admin Global (Opsional)</label>
-              <input type="text" id="set-admin-pin" class="input-dark" maxlength="10" placeholder="Contoh: 1234" />
+              <input type="text" id="set-admin-pin" class="input-dark" maxlength="10" placeholder="Minimal 4 digit, jangan 1234" />
             </div>
           </div>
           <label class="check-inline"><input type="checkbox" id="set-silent-print" /><span>Silent Print (Cetak langsung tanpa dialog Windows)</span></label>
@@ -1162,6 +1192,14 @@
             </div>
           </div>
           <div id="gw-dana-fields">
+            <div class="field-group">
+              <label>QRIS Global (dipakai semua event yang tidak punya QRIS sendiri)</label>
+              <div class="inline-row">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-set-upload-qris">Upload Gambar QRIS</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-set-clear-qris">Hapus</button>
+              </div>
+              <p class="muted-note" id="set-qris-status">Belum ada QRIS global.</p>
+            </div>
             <p class="muted-note">QRIS statis yang di-upload di Pengaturan Event diubah otomatis jadi QRIS bernominal + kode unik. HP penerima DANA (MacroDroid) mengirim notifikasi "Pembayaran Masuk" ke alamat di bawah, dan sesi terbuka otomatis. HP dan laptop harus satu WiFi.</p>
             <div class="form-grid-2">
               <div class="field-group">
@@ -1190,6 +1228,56 @@
   </div>
 
   <!-- GALLERY MODAL -->
+  <div class="modal-backdrop hidden" id="modal-report">
+    <div class="modal-card modal-wide report-card">
+      <div class="modal-head">
+        <h2>Laporan Penjualan</h2>
+        <div class="inline-row">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-report-csv">Export CSV</button>
+          <button type="button" class="link-btn" id="btn-close-report">Tutup</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="report-filters">
+          <div class="report-range-chips" id="report-range-chips">
+            <button type="button" data-range="today">Hari ini</button>
+            <button type="button" data-range="7">7 hari</button>
+            <button type="button" data-range="30" class="active">30 hari</button>
+            <button type="button" data-range="all">Semua</button>
+          </div>
+          <div class="report-dates">
+            <input type="date" id="report-from" class="input-dark" />
+            <span>—</span>
+            <input type="date" id="report-to" class="input-dark" />
+          </div>
+          <select id="report-event" class="input-dark"></select>
+        </div>
+
+        <div class="report-kpis" id="report-kpis"></div>
+
+        <div class="report-grid">
+          <section class="report-panel">
+            <h3>Pendapatan per Hari</h3>
+            <div class="report-bars" id="report-bars"></div>
+          </section>
+          <section class="report-panel">
+            <h3>Per Template</h3>
+            <table class="report-table" id="report-by-template"></table>
+            <h3 class="mt">Per Event</h3>
+            <table class="report-table" id="report-by-event"></table>
+          </section>
+        </div>
+
+        <section class="report-panel">
+          <h3>Transaksi <span class="muted-count" id="report-tx-count"></span></h3>
+          <div class="report-tx-wrap">
+            <table class="report-table report-tx" id="report-tx"></table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop hidden" id="modal-gallery">
     <div class="modal-card modal-wide">
       <div class="modal-head">
